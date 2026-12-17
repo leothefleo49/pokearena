@@ -1,0 +1,161 @@
+# PokéArena
+
+**Every Pokémon. Every clue. One arena.**
+
+An encyclopedia-grade Pokémon Pokédex wrapped around a full game night: Who's That Pokémon? (color **and** pure-black silhouette mode), the **Secret Pokémon: Wheel of Clues** game from the PM7 video, auto-generated Trivia Blitz, Dexle (Pokémon Wordle), Stat Showdown, Type Trainer, Poké Sprint, a full Study Lab, and real-time **online rooms** with game-library matching and Smart Split groups.
+
+Built as a static Vite + React + TypeScript app, so it deploys to Vercel with **zero backend, zero environment variables and one click**.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fleothefleo49%2Fpokearena&project-name=pokearena&repository-name=pokearena)
+
+> Fan-made, non-commercial project. Pokémon © Nintendo / Creatures Inc. / GAME FREAK inc. Data and sprites via [PokéAPI](https://pokeapi.co).
+
+![PokéArena home](docs/screenshots/home.png)
+
+## What's inside
+
+### The encyclopedia
+- **1,025 species and 1,347 forms** — every base species plus 322 alternate forms (regional variants, Mega Evolutions, Gigantamax, Primal, Therian, cosmetic forms and the new Legends: Z-A / Mega Dimension forms).
+- **Stats & details on every entry:** base stats and BST, level-50 competitive ranges, abilities (standard + hidden with descriptions), height, weight, gender ratio, capture rate, base happiness, hatch cycles, base EXP, growth rate, egg groups, habitat, color, body shape, genus, localized names, National and regional Pokédex numbers.
+- **16,802 English Pokédex entries** — version-by-version flavor text with a game switcher and a full archive.
+- **Historical changes:** past types (e.g. Clefairy was Normal before Gen VI), past base stats (including Gen I's unified Special stat and Zacian's pre-nerf Attack) and past abilities.
+- **Moves:** full learnsets grouped into level-up, TM/HM/TR, egg, tutor and other — 900+ moves with type, damage class, power, accuracy, PP and description.
+- **Games & availability:** 23 canonical games from Red/Blue (1996) through Legends: Z-A + Mega Dimension and Pokémon Champions, derived from every regional Pokédex including DLC.
+- **Evolution families** with full branching conditions (items, friendship, time of day, moves, locations, trades), **transparent artwork** in official / HOME 3D / pixel styles with shiny variants, plus latest and legacy **cries**.
+- Shareable URL filters (generation, type, game, forms, special groups), sorting, favorites, Ctrl/⌘+K command search across all 1,347 forms, and `#/dex/:id` deep links.
+
+![Pokédex](docs/screenshots/pokedex.png)
+
+### Games & trivia
+
+| Game | What it is | Solo / local | Online |
+| --- | --- | --- | --- |
+| **Who's That Pokémon?** | Clean transparent Pokémon cut-outs — no baked-in backgrounds ever. Full color, **silhouette mode** or mixed. Colored silhouettes only when enabled; solid pure black when disabled. Typeahead spelling help, **auto-catch on exact spelling (default)** or confident Enter/click mode, six optional hint types, optional timer, 5–20 rounds. | Solo + local pass & play | Yes |
+| **Who's That? Silhouette** | The same game opening directly in silhouette mode with pure-black alpha masks. | Solo + local pass & play | Yes (mixed/silhouette option) |
+| **Secret Pokémon: Wheel of Clues** | Inspired by the video: one secret Pokémon, a wheel of 27 clue categories, each spin adds a clue. Color, egg group, type count, primary type, stats, weight, height, generation, shape, level-up & TM moves, a 5-word Pokédex excerpt, random letter, cry and more. Catch the secret before your rivals; **round winners ban one clue category from the wheel**. | Solo clue hunt + local party (2–8) | Yes |
+| **Trivia Blitz** | Multiple-choice questions generated live from the data: Types, Type Matchups, Stats, Evolution, Pokédex Lore, Games & History, Moves & Abilities, Cries and Silhouettes. 3 difficulty tiers, optional timer, 5–20 questions, full pool filters. | Solo + pass & play | Yes |
+| **Dexle** | Pokémon Wordle. A shared **Daily** puzzle (5–10 letters, changing daily, with emoji share grid) plus **Free Play** at 4–12 letters, six guesses, gradual hints, optional timer, full keyboard. Handles Nidoran♀/♂ and Porygon2 properly. | Yes | — |
+| **Higher or Lower: Stat Showdown** | Two Pokémon, one hidden stat. 10 stats (HP, Attack, Defense, Sp. Atk, Sp. Def, Speed, Height, Weight, Base EXP, BST) or Random Mix. | Solo + pass & play | — |
+| **Type Trainer** | Drill attack multipliers and weaknesses under **Gen I**, **Gen II–V** or modern rules — including Gen I's Ghost-vs-Psychic bug, mutual Bug/Poison weakness and neutral Ice→Fire. | Solo + pass & play | — |
+| **Poké Sprint** | 30–120 second typing sprint. Name as many unique Pokémon in scope as you can, with optional typeahead and auto-catch. | Solo + party relay | — |
+
+**Every game** has full pre-game customization: pool filters (generations, types, games, base/battle/every form, special groups), timers (except Sprint, which is timed by design — duration is configurable), answer style, hint categories, round counts and more. Game configs are saved between visits.
+
+![Wheel of Clues](docs/screenshots/wheel-of-clues.png)
+
+### Online rooms
+Create a private 6-character room, share the code or invite link, and everyone ticks the games they own from the 23-game library.
+
+- **Compatibility check** instantly shows the games *everyone* has in common.
+- **No common games?** The room recommends **Gameless mode** — play with all Pokémon, no ownership needed.
+- **4+ players?** The host can turn on **Smart Split**: players are partitioned into balanced groups that each share games. Every group then plays its **own simultaneous live session** (Wheel of Clues, Who's That Pokémon? or Trivia Blitz) scoped to its shared games.
+- **Host controls** (live-updating for everyone): scope mode (Common games / Gameless / Host-picked games), Smart Split, game selection, form pool, generation filter, timers, clue categories, catch limits, difficulty, auto-catch and spelling suggestions.
+- **Live lobby chat**, copy code / invite link, host-authoritative state, countdowns synced across devices, automatic next-round timers and host "Next now" / "Spin next clue" controls.
+- Players who join mid-game wait safely and are folded into the next lobby.
+
+Online play needs no backend: rooms use encrypted **MQTT over WebSockets** through public relays (EMQX with automatic HiveMQ fallback). The host's tab is authoritative and keeps the room alive; if it closes, clients detect it and can leave or rejoin. Swap `BROKERS` in `src/online/transport.ts` to use your own broker. Don't share personal information in room chat — room codes are random but public relays are not private servers.
+
+![Online Who's That](docs/screenshots/online-whos-that.png)
+
+### Focus Shield (anti-cheat)
+When any game, trivia run, Dexle, or online session starts, PokéArena raises a cross-tab **Focus Shield**:
+
+- The game takes over the entire tab in a dedicated focus shell (no sidebar, no data links, no command search).
+- A short-lived lock with a 1-second heartbeat is shared through `localStorage`, the `storage` event and a `BroadcastChannel`.
+- Clicking the Pokédex, Study Lab, fun facts, or opening **a new tab** (or switching to a tab that was already open on the Pokédex) shows a locked shield screen instead. It unlocks automatically when the session ends or its tab closes (≈5–6 seconds).
+- Online sessions send **no answers to clients** while a round/question is live (Trivia questions are stripped of the correct index and explanation until reveal; Wheel secrets stay on the host).
+- It is a fair-play speed bump, not a security boundary: clearing site data or using another browser/device can bypass it. Play nice.
+
+### Study Lab
+- **Interactive Type Chart** for Gen I, Gen II–V and Gen VI+ with attack/defence views, row/column highlighting and historical rule notes.
+- **Flashcards** with three directions (Art→Name, Name→Art, Name→Types), shuffle, "drill unmastered only", keyboard shortcuts and mastery tracking.
+- **Team Builder & Coverage Analyzer**: up to six Pokémon, shared-weakness pressure map, offensive STAB coverage, stat totals, sample team, JSON export.
+- **Compare**: side-by-side stats, abilities, size, game appearances, shiny artwork and swap.
+- **Fun Facts**: 19 data-computed facts plus 8 superlative leaderboards.
+- **Moves & Abilities Library**: searchable 900+ moves and 375 abilities.
+
+### Trainer profile, progress & settings
+- XP, levels, 16 achievements, favorites, recent activity, trainer-card PNG download (rendered locally on canvas), JSON backup export/import, and progress reset.
+- **8 themes** (Midnight Arena, Aurora, Ember League, Royal Crown, Synthwave, Deep Ocean, Daylight, Game Boy), custom primary/secondary accent colors, background effects, reduce motion, confetti, sound effects, volume, Pokémon cries, default answer mode, typeahead default, silhouette color default and timer defaults.
+- Everything is stored locally in the browser — no accounts, no tracking, no server.
+
+## Tech stack
+- **React 18 + TypeScript + Vite 5**
+- Custom CSS design system with theme variables (no UI kit)
+- `lucide-react` icons, `canvas-confetti`, `mqtt` (browser WebSocket client)
+- Fonts: Sora + Inter via Google Fonts (graceful fallbacks)
+- Data generated from PokéAPI by Python scripts committed in `scripts/`
+
+## Run locally
+
+Requires Node 20+ or Bun.
+
+```bash
+bun install
+bun run dev        # http://localhost:5173
+bun run build      # type-check + production build -> dist/
+bun run preview    # preview the production build
+```
+
+npm works too: `npm install && npm run dev`.
+
+## Deploy to Vercel
+
+1. Push this repository to GitHub (already at [leothefleo49/pokearena](https://github.com/leothefleo49/pokearena)).
+2. Click **[Deploy with Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fleothefleo49%2Fpokearena&project-name=pokearena&repository-name=pokearena)**, or in Vercel choose **Add New → Project** and import the repo.
+3. Keep the auto-detected settings: Framework **Vite**, Build Command `bun run build` (or `npm run build`), Output Directory `dist`. No environment variables are required.
+4. Deploy. `vercel.json` adds the SPA rewrite for deep links and cache headers for `/assets` and `/data`.
+
+If Vercel's framework preset is set to "Other", switch it to **Vite** so the SPA rewrite behaves as expected. All routes (`/dex/25`, `/play/wheel`, `/online`, …) are served through `index.html`.
+
+## Rebuilding the data
+
+Generated data lives in `public/data/core.json` (≈1.3 MB) and `public/data/details.json` (≈2.8 MB). To refresh from PokéAPI:
+
+```bash
+python scripts/fetch_raw.py      # Pokémon, species, forms, version groups, Pokédexes, evolution chains, moves list
+python scripts/fetch_extras.py   # Every move and ability detail
+python scripts/fetch_types.py    # Type matchup chart
+python scripts/check_art.py      # Official-artwork availability
+python scripts/check_cries.py    # Latest/legacy cry availability
+python scripts/build_data.py     # Builds public/data/core.json + details.json
+```
+
+Responses are cached in `scripts/.cache` (ignored by git). The build script compacts tuples and merges forms/tables; `public/data/*` is committed so Vercel needs no Python step.
+
+**Data notes**
+- Game availability comes from regional Pokédex membership (`pokedex.version_groups`), including DLC/expansion dexes. Transfer-only species that aren't in a regional dex are not counted as available.
+- Four Koraidon/Miraidon ride modes with no official names or sprites are excluded, leaving 1,347 forms.
+- Sprites and cries are streamed from the PokeAPI archives on GitHub (`PokeAPI/sprites`, `PokeAPI/cries`); the app falls back across official artwork → HOME → pixel sprite and caches mask fallbacks.
+- Type chart history: Gen I has 15 types (no Dark/Steel/Fairy) with Ghost→Psychic 0×, Bug→Poison 2×, Poison→Bug 2×, Ice→Fire 1×; Gen II–V adds Dark/Steel, keeps Steel's Ghost/Dark resistances, fixes those four matchups; Gen VI+ adds Fairy and removes Steel's Ghost/Dark resistances.
+
+## Project structure
+
+```
+pokearena/
+├─ public/
+│  ├─ data/core.json            # Pokémon core, movesets, games, type chart, move names
+│  ├─ data/details.json         # Flavor texts, names, evolution chains, history, moves, abilities
+│  ├─ favicon.svg, manifest.webmanifest
+├─ scripts/                     # Reproducible PokéAPI → compact JSON pipeline
+├─ src/
+│  ├─ components/               # Layout, GameShell/FocusShield, PokemonImage, Typeahead, PoolSelector…
+│  ├─ data/                     # Types, DataProvider, pool filtering
+│  ├─ games/                    # WhosThat, WheelGame, TriviaGame, WordleGame (Dexle), HigherLower, TypeTrainer, SprintGame
+│  ├─ lib/                      # Type chart eras, trivia generator, wheel clues, facts, audio/confetti, helpers
+│  ├─ online/                   # MQTT transport, host-authoritative engine, lobby, live game views
+│  ├─ pages/                    # Home, Dex, Detail, Games, Study, Profile, Settings
+│  ├─ store/                    # Persisted settings/profile/stats/achievements + Focus Shield lock
+│  └─ styles/                   # index.css (foundation/themes), pages.css, games.css
+├─ vercel.json                  # SPA fallback + cache headers
+└─ .github/workflows/ci.yml     # Typecheck + build on push/PR
+```
+
+## Keyboard shortcuts & tips
+- **Ctrl/⌘ + K** — command palette: search every Pokémon or jump to any page.
+- **Who's That / Wheel / Sprint** — `↑`/`↓` to pick a suggestion, `Enter` to lock in; in auto-catch mode, pause on a correctly spelled name (or click a suggestion) and it submits automatically.
+- **Dexle** — physical keyboard letters/digits, `Enter` submits, `Backspace` deletes; on-screen keyboard includes digits so `PORYGON2` is typeable. `♀`/`♂` count as `F`/`M`.
+- **Flashcards** — `Space` flips, `→` marks Got it, `←` marks Again.
+
+## License
+Code is MIT licensed (see [LICENSE](LICENSE)). Pokémon names, characters, images and related marks are trademarks of Nintendo, Creatures Inc. and GAME FREAK inc. This is an unofficial fan project and is not affiliated with or endorsed by them.

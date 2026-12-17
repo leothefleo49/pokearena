@@ -1,0 +1,12 @@
+{
+  "name": "PokéArena — Pokédex, Games & Trivia",
+  "short_name": "PokéArena",
+  "description": "Every Pokémon, endless game night. Pokédex, Who's That Pokémon, Wheel of Clues, trivia, Dexle and online rooms.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070b16",
+  "theme_color": "#070b16",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

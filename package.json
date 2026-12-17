@@ -1,0 +1,32 @@
+{
+  "name": "pokearena",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "PokéArena — an expansive Pokémon encyclopedia, party game night and trivia arena.",
+  "repository": { "type": "git", "url": "https://github.com/leothefleo49/pokearena.git" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "data:build": "python scripts/build_data.py"
+  },
+  "dependencies": {
+    "canvas-confetti": "^1.9.4",
+    "lucide-react": "^0.468.0",
+    "mqtt": "^5.10.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0"
+  },
+  "devDependencies": {
+    "@types/canvas-confetti": "^1.6.4",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}
