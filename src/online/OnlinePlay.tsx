@@ -534,12 +534,11 @@ function WheelOnline({
                   onChange={(v) => { setInput(v); if (error) setError('') }}
                   onSubmit={submit}
                   allowSuggestions={session.allowSuggestions}
-                  autoSubmit={session.autoSubmit}
                   size="lg"
                   placeholder="Type the secret Pokémon…"
                   disabled={pending}
                   inputRef={inputRef}
-                  hintText={session.allowSuggestions ? 'Suggestions are on for spelling help. Type a full name and catch it.' : 'No suggestions in this room. Type the full name, then press Enter or hit Catch.'}
+                  hintText={session.allowSuggestions ? 'Suggestions only fill the box. Finish the name, then press Enter or click Catch it.' : 'No suggestions in this room. Type the full name, then press Enter or click Catch it.'}
                 />
               </div>
               {error && <div className="alert alert-bad mt-2"><X size={15} /> {error}</div>}
@@ -653,6 +652,7 @@ function WhosOnline({
     const fl = latestFlavor(details, answer.speciesId)
     const winnerNames = session.roundWinnerIds.map((id) => playerName(players, id))
     const reasonText = session.revealReason === 'timeout' ? 'time ran out' : session.revealReason === 'host' ? 'host revealed early' : 'all guesses are in'
+    const roundStage = session.mode === 'silhouette' ? (session.silhouetteColor ? 'type-colored silhouette' : 'pure-black silhouette') : 'original artwork'
     return (
       <div className="online-game">
         <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} suffix="correct" />
@@ -667,7 +667,7 @@ function WhosOnline({
                     ? `${winnerNames.join(' & ')} ${winnerNames.length > 1 ? 'both got it!' : 'got it!'}`
                     : session.revealReason === 'timeout' ? 'Time’s up — nobody got it!' : 'Nobody got it!'}
                 </strong>
-                <small>Round {session.round} of {session.totalRounds} · {session.mode === 'silhouette' ? 'silhouette round' : 'color round'} · {reasonText}</small>
+                <small>Round {session.round} of {session.totalRounds} · {roundStage} · {reasonText}</small>
               </div>
             </div>
             <div className="row wrap" style={{ alignItems: 'center' }}>
@@ -724,7 +724,9 @@ function WhosOnline({
             />
           </div>
           <div className="center" style={{ marginTop: 4 }}>
-            {sil ? <span className="pill"><EyeOff /> Silhouette round{session.silhouetteColor ? ' · colored' : ''}</span> : <span className="pill"><Eye /> Color round</span>}
+            {sil
+              ? <span className="pill"><EyeOff /> {session.silhouetteColor ? 'Type-colored silhouette' : 'Pure-black silhouette'}</span>
+              : <span className="pill"><Eye /> Original artwork</span>}
           </div>
         </div>
         <div className="whos-guess card card-pad">
@@ -762,12 +764,11 @@ function WhosOnline({
                   onChange={(v) => { setInput(v); if (error) setError('') }}
                   onSubmit={submit}
                   allowSuggestions={session.allowSuggestions}
-                  autoSubmit={session.autoSubmit}
                   size="lg"
                   placeholder="Who’s that Pokémon?"
                   disabled={pending}
                   inputRef={inputRef}
-                  hintText={session.allowSuggestions ? 'Suggestions can help with spelling. Everyone gets one guess — all guesses reveal together once everyone is done.' : 'No suggestions in this room. Everyone gets one guess — all guesses reveal together once everyone is done.'}
+                  hintText={session.allowSuggestions ? 'Suggestions only fill the box. Press Enter or click Lock in guess when ready — everyone gets one guess and all guesses reveal together.' : 'No suggestions in this room. Press Enter or click Lock in guess when ready — everyone gets one guess and all guesses reveal together.'}
                 />
               </div>
               {error && <div className="alert alert-bad mt-2"><X size={15} /> {error}</div>}

@@ -16,9 +16,7 @@ export interface Settings {
   cries: boolean
   volume: number
   confetti: boolean
-  answerMode: 'auto' | 'confident'
   typeahead: boolean
-  silhouetteColor: boolean
   imageStyle: ImageStyle
   defaultTimer: boolean
   defaultTimerSec: number
@@ -45,9 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cries: true,
   volume: 0.7,
   confetti: true,
-  answerMode: 'auto',
   typeahead: true,
-  silhouetteColor: false,
   imageStyle: 'art',
   defaultTimer: true,
   defaultTimerSec: 20,

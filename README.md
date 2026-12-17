@@ -2,7 +2,7 @@
 
 **Every Pokémon. Every clue. One arena.**
 
-An encyclopedia-grade Pokémon Pokédex wrapped around a full game night: Who's That Pokémon? (color **and** pure-black silhouette mode), the **Secret Pokémon: Wheel of Clues** game from the PM7 video, auto-generated Trivia Blitz, Dexle (Pokémon Wordle), Stat Showdown, Type Trainer, Poké Sprint, a full Study Lab, and real-time **online rooms** with game-library matching and Smart Split groups.
+An encyclopedia-grade Pokémon Pokédex wrapped around a full game night: Who's That Pokémon? (Original artwork, pure-black or type-colored silhouettes, and mixed rounds), the **Secret Pokémon: Wheel of Clues** game from the PM7 video, auto-generated Trivia Blitz, Dexle (Pokémon Wordle), Stat Showdown, Type Trainer, Poké Sprint, a full Study Lab, and real-time **online rooms** with game-library matching and Smart Split groups.
 
 Built as a static Vite + React + TypeScript app, so it deploys to Vercel with **zero backend, zero environment variables and one click**.
 
@@ -30,26 +30,31 @@ Built as a static Vite + React + TypeScript app, so it deploys to Vercel with **
 
 | Game | What it is | Solo / local | Online |
 | --- | --- | --- | --- |
-| **Who's That Pokémon?** | Clean transparent Pokémon cut-outs — no baked-in backgrounds ever. Full color, **silhouette mode** or mixed. Colored silhouettes only when enabled; solid pure black when disabled. Typeahead spelling help, **auto-catch on exact spelling (default)** or confident Enter/click mode, six optional hint types, optional timer, 5–20 rounds. Online, everyone answers at once and **all guesses + the answer reveal together** once everyone is done. | Solo + local pass & play | Yes |
-| **Who's That? Silhouette** | The same game opening directly in silhouette mode with pure-black alpha masks. | Solo + local pass & play | Yes (mixed/silhouette option) |
+| **Who's That Pokémon?** | Clean transparent Pokémon cut-outs — no baked-in backgrounds ever. One image-mode control: **Original** (normal full-color artwork), **Silhouette** (pure black **or** Type colors — primary type color, with both type colors blended for dual types), or **Mixed rounds** (random Original / Silhouette each round). Quick presets (Classic, Silhouette, Party pass & play, Relaxed) plus a Customize rules panel for six hint types, optional timer, 5–20 rounds and pool filters. Typeahead suggestions only fill the box — answers always wait for **Enter** or **Catch it**. Online, everyone answers at once and **all guesses + the answer reveal together** once everyone is done. | Solo + local pass & play | Yes |
+| **Who's That? Silhouette** | The same game opening directly in Silhouette mode (pure black or type colors — change it any time in setup). | Solo + local pass & play | Yes (mixed/silhouette option) |
 | **Secret Pokémon: Wheel of Clues** | Inspired by the video: one secret Pokémon, a wheel of 27 clue categories, each spin adds a clue. Color, egg group, type count, primary type, stats, weight, height, generation, shape, level-up & TM moves, a 5-word Pokédex excerpt, random letter, cry and more. Catch the secret before your rivals; **round winners ban one clue category from the wheel**. Online, everyone guesses as often as they like — wrong guesses never eliminate anyone or reveal the answer, clues recycle forever, any player can spin the next clue, and the reveal waits for the host to press **Next round**. | Solo clue hunt + local party (2–8) | Yes |
 | **Trivia Blitz** | Multiple-choice questions generated live from the data: Types, Type Matchups, Stats, Evolution, Pokédex Lore, Games & History, Moves & Abilities, Cries and Silhouettes. 3 difficulty tiers, optional timer, 5–20 questions, full pool filters. | Solo + pass & play | Yes |
 | **Dexle** | Pokémon Wordle. A shared **Daily** puzzle (5–10 letters, changing daily, with a copyable G/Y/- result grid) plus **Free Play** at 4–12 letters, six guesses, gradual hints, optional timer, full keyboard. Handles Nidoran♀/♂ and Porygon2 properly. | Yes | — |
 | **Higher or Lower: Stat Showdown** | Two Pokémon, one hidden stat. 10 stats (HP, Attack, Defense, Sp. Atk, Sp. Def, Speed, Height, Weight, Base EXP, BST) or Random Mix. | Solo + pass & play | — |
 | **Type Trainer** | Drill attack multipliers and weaknesses under **Gen I**, **Gen II–V** or modern rules — including Gen I's Ghost-vs-Psychic bug, mutual Bug/Poison weakness and neutral Ice→Fire. | Solo + pass & play | — |
-| **Poké Sprint** | 30–120 second typing sprint. Name as many unique Pokémon in scope as you can, with optional typeahead and auto-catch. | Solo + party relay | — |
+| **Poké Sprint** | 30–120 second typing sprint. Name as many unique Pokémon in scope as you can, with optional typeahead (suggestions fill the box; press Enter or Catch to submit). Quick styles: Quick 60, Blitz 30, Party relay, Marathon 120. | Solo + party relay | — |
 
-**Every game** has full pre-game customization: pool filters (generations, types, games, base/battle/every form, special groups), timers (except Sprint, which is timed by design — duration is configurable), answer style, hint categories, round counts and more. Game configs are saved between visits.
+**Presets first, full customization underneath.** Who's That Pokémon?, Wheel of Clues, Trivia Blitz, Poké Sprint and every online game open with a few clear prebuilt play styles that apply complete, visible rule sets at once. A **Customize rules / Custom rules** panel unlocks every knob: pool filters (generations, types, games, base/battle/every form, special groups), timers, hint categories, clue categories, round counts and more. The right-hand **Rules right now** card always states exactly what will happen in plain language, and game configs are saved between visits.
+
+**Typing is explicit, never automatic.** Typeahead suggestions only fill the input box — nothing submits while you type. Clicking or highlighting a suggestion fills it in; press **Enter** or click the game's answer button (Catch it / Lock in guess) to submit. Exact names no longer auto-submit after a pause, and highlighting matches no longer splits names into gapped fragments.
 
 ![Wheel of Clues](docs/screenshots/wheel-of-clues.png)
 
 ### Online rooms
 Create a private 6-character room, share the code or invite link, and everyone ticks the games they own from the 23-game library.
 
+- **Clear joining flow:** pick a trainer name/avatar, then either **Create a room & get code** or enter the full 6-character code and click **Join room**. Invite links pre-fill the code, show a live `x/6` counter and keep the Join button disabled until all six characters are in. While waiting alone, the lobby shows a prominent invite callout with a copy-link button.
+- **Quick presets or Custom rules:** every online game has ready-made play styles (Wheel: Classic / Timed clues / Marathon; Who’s That?: Classic / Original only / Silhouette blitz / Chill; Trivia: Casual / Challenger / Master / Relaxed). Custom rules exposes scope mode, form pool, generations, timers, clue categories, difficulty and more. A sticky **Start game** dock keeps blockers (“waiting for another player”, “enable a category”) and the start button visible, and every player sees the same live **Game plan** panel with a plain-language “What happens in the game” list.
+- **Image mode is always editable — including in Quick presets.** Who’s That players and hosts can change Original / Silhouette / Mixed rounds and Pure black / Type colors right in the lobby without opening Custom rules; the rules summary updates live.
 - **Compatibility check** instantly shows the games *everyone* has in common.
 - **No common games?** The room recommends **Gameless mode** — play with all Pokémon, no ownership needed.
 - **4+ players?** The host can turn on **Smart Split**: players are partitioned into balanced groups that each share games. Every group then plays its **own simultaneous live session** (Wheel of Clues, Who's That Pokémon? or Trivia Blitz) scoped to its shared games.
-- **Host controls** (live-updating for everyone): scope mode (Common games / Gameless / Host-picked games), Smart Split, game selection, form pool, generation filter, timers, clue categories, difficulty, auto-catch and spelling suggestions.
+- **Host controls** (live-updating for everyone): game selection, quick presets vs Custom rules, scope mode (Common games / Gameless / Host-picked games), Smart Split, form pool, generation filter, timers, clue categories, difficulty and spelling suggestions.
 - **Wheel of Clues online never sits anyone out:** every player has an active guess box at all times and can guess as many times as they like. A wrong guess only shows a "not it" note — it never eliminates the player, never uses up a catch, and **never reveals the answer**. The wheel recycles its clue categories forever, any player can press **Spin next clue**, and the secret is revealed **only when someone guesses it correctly**. First correct catch earns the round point.
 - **Nothing auto-advances or vanishes:** after a reveal, the screen stays exactly where it is until the host clicks **Next round** (Wheel / Who's That) or **Next question** (Trivia). There are no hidden next-round countdowns. The host can also reveal Who's That guesses early, and a host strip lets them advance split groups individually.
 - **Simultaneous Who's That rounds:** every player gets one hidden guess per round. Nobody sees anyone else's guess (or the answer) until **everyone has locked in or the timer expires** — then all guesses and the answer reveal together. Every player who guessed correctly earns a point.
@@ -74,7 +79,7 @@ When any game, trivia run, Dexle, or online session starts, PokéArena raises a 
 - It is a fair-play speed bump, not a security boundary: clearing site data or using another browser/device can bypass it. Play nice.
 
 ### Study Lab
-- **Interactive Type Chart** for Gen I, Gen II–V and Gen VI+ with attack/defence views, row/column highlighting and historical rule notes.
+- **Interactive Type Chart** for Gen I, Gen II–V and Gen VI+ with attack/defence views, row/column highlighting and historical rule notes. The whole chart now **fits the screen by default** (no nested vertical scroll trap — the page scrolls normally when the mouse wheel or your finger is over the chart), with **− / + zoom up to 250%** and a one-click **Reset fit** button. Horizontal overflow uses fully custom themed scrollbars with no native arrow buttons or white corner.
 - **Flashcards** with three directions (Art→Name, Name→Art, Name→Types), shuffle, "drill unmastered only", keyboard shortcuts and mastery tracking.
 - **Team Builder & Coverage Analyzer**: up to six Pokémon, shared-weakness pressure map, offensive STAB coverage, stat totals, sample team, JSON export.
 - **Compare**: side-by-side stats, abilities, size, game appearances, shiny artwork and swap.
@@ -86,7 +91,7 @@ When any game, trivia run, Dexle, or online session starts, PokéArena raises a 
 - **True fullscreen:** the **Fullscreen** button in the top bar, mobile bar and game HUD uses the browser Fullscreen API to hide browser chrome completely (and switches to "Exit fullscreen" while active).
 - **Always-visible sliders:** overflowing tab bars (Study Lab, Pokémon detail tabs, move-method tabs) get a custom slider, arrow controls and edge fades that work on touchscreens as well as narrow desktop windows. Scrollbars are restyled app-wide and the scrollbar corner is transparent/tinted so no white square appears where two sliders meet.
 - **Readable silhouettes:** pure-black silhouettes sit inside a soft white radial halo so they stay clearly visible on dark backgrounds (slightly subtler for type-colored silhouettes).
-- **Touch-friendly controls:** responsive layouts, swipeable charts with a mobile scroll hint, large tap targets, no hover-only information.
+- **Touch-friendly controls:** responsive layouts, fit-to-screen type chart with manual zoom and Reset fit, large tap targets, no hover-only information.
 
 | Game abbreviations key | Overflowing tab sliders |
 | --- | --- |
@@ -94,7 +99,7 @@ When any game, trivia run, Dexle, or online session starts, PokéArena raises a 
 
 ### Trainer profile, progress & settings
 - XP, levels, 16 achievements, favorites, recent activity, trainer-card PNG download (rendered locally on canvas), JSON backup export/import, and progress reset.
-- **8 themes** (Midnight Arena, Aurora, Ember League, Royal Crown, Synthwave, Deep Ocean, Daylight, Game Boy), custom primary/secondary accent colors, background effects, reduce motion, confetti, sound effects, volume, Pokémon cries, default answer mode, typeahead default, silhouette color default and timer defaults.
+- **8 themes** (Midnight Arena, Aurora, Ember League, Royal Crown, Synthwave, Deep Ocean, Daylight, Game Boy), custom primary/secondary accent colors, background effects, reduce motion, confetti, sound effects, volume, Pokémon cries, typeahead default, preferred artwork style and timer defaults. Image mode and silhouette tint live in each game setup (one control, no duplicate global toggle).
 - Everything is stored locally in the browser — no accounts, no tracking, no server.
 
 ## Tech stack
@@ -171,7 +176,7 @@ pokearena/
 ## Keyboard shortcuts & tips
 - **Ctrl/⌘ + K** — command palette: search every Pokémon or jump to any page.
 - **Fullscreen** — use the Fullscreen button in the top bar, mobile bar or in-game HUD; press Esc to leave browser fullscreen.
-- **Who's That / Wheel / Sprint** — `↑`/`↓` to pick a suggestion, `Enter` to lock in; in auto-catch mode, pause on a correctly spelled name (or click a suggestion) and it submits automatically.
+- **Who's That / Wheel / Sprint** — `↑`/`↓` highlight a suggestion and `Enter`/`Tab` fills the box with it; press `Enter` again (or click Catch it) to submit. Typing an exact name never submits on its own.
 - **Dexle** — physical keyboard letters/digits, `Enter` submits, `Backspace` deletes; on-screen keyboard includes digits so `PORYGON2` is typeable. `♀`/`♂` count as `F`/`M`.
 - **Flashcards** — `Space` flips, `→` marks Got it, `←` marks Again.
 

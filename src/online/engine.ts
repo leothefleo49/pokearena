@@ -51,7 +51,6 @@ export function defaultOnlineSettings(): OnlineSettings {
       clueTimer: 0,
       clues: [...DEFAULT_CLUE_IDS],
       allowSuggestions: false,
-      autoSubmit: true,
     },
     whos: {
       rounds: 5,
@@ -59,7 +58,6 @@ export function defaultOnlineSettings(): OnlineSettings {
       silhouetteColor: false,
       timeLimit: 60,
       allowSuggestions: true,
-      autoSubmit: true,
     },
     trivia: {
       count: 8,
@@ -95,7 +93,6 @@ export function sanitizeSettings(input: OnlineSettings, data: EngineData): Onlin
       clueTimer: clampInt(w.clueTimer, 0, 3600, 0),
       clues: clues.length ? clues : [...DEFAULT_CLUE_IDS],
       allowSuggestions: !!w.allowSuggestions,
-      autoSubmit: !!w.autoSubmit,
     },
     whos: {
       rounds: clampInt(wh.rounds, 3, 20, 5),
@@ -103,7 +100,6 @@ export function sanitizeSettings(input: OnlineSettings, data: EngineData): Onlin
       silhouetteColor: !!wh.silhouetteColor,
       timeLimit: clampInt(wh.timeLimit, 0, 3600, 60),
       allowSuggestions: !!wh.allowSuggestions,
-      autoSubmit: !!wh.autoSubmit,
     },
     trivia: {
       count: clampInt(tr.count, 3, 20, 8),
@@ -324,7 +320,7 @@ function wheelStartRound(
     round: prev ? prev.public.round + 1 : 1,
     status: 'active', finished: false, winnerIds: [],
     targetPoints: cfg.targetPoints, catchLimit: cfg.catchLimit, clueTimer: cfg.clueTimer,
-    allowSuggestions: cfg.allowSuggestions, autoSubmit: cfg.autoSubmit,
+    allowSuggestions: cfg.allowSuggestions,
     scores: prev ? { ...prev.public.scores } : zeroScores(ids),
     activePlayerIds: [...ids], catchesLeft,
     clues: [], lastClueAt: now,
@@ -407,7 +403,7 @@ function settingsFromWheel(hs: WheelHostSession): OnlineSettings {
     ...d,
     wheel: {
       targetPoints: p.targetPoints, catchLimit: p.catchLimit, clueTimer: p.clueTimer, clues: hs.enabledClues,
-      allowSuggestions: p.allowSuggestions, autoSubmit: p.autoSubmit,
+      allowSuggestions: p.allowSuggestions,
     },
   }
 }
@@ -437,7 +433,6 @@ function whosStartRound(pool: Pokemon[], group: OnlineGroup, settings: OnlineSet
     mode: pickWhosMode(prev ? prev.imageMode : cfg.imageMode),
     silhouetteColor: prev ? prev.public.silhouetteColor : cfg.silhouetteColor,
     allowSuggestions: prev ? prev.public.allowSuggestions : cfg.allowSuggestions,
-    autoSubmit: prev ? prev.public.autoSubmit : cfg.autoSubmit,
     imageId: secret.id, startedAt: now, timeLimit: prev ? prev.public.timeLimit : cfg.timeLimit,
     lockedIds: [], roundWinnerIds: [], revealedPokemonId: null, guesses: undefined, revealReason: undefined, nextAt: null,
   }
@@ -506,7 +501,7 @@ function settingsFromWhos(hs: WhosHostSession): OnlineSettings {
     ...d,
     whos: {
       rounds: p.totalRounds, imageMode: hs.imageMode, silhouetteColor: p.silhouetteColor,
-      timeLimit: p.timeLimit, allowSuggestions: p.allowSuggestions, autoSubmit: p.autoSubmit,
+      timeLimit: p.timeLimit, allowSuggestions: p.allowSuggestions,
     },
   }
 }

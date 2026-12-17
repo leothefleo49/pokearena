@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowRight, BarChart3, BookOpen, Brain, Check, Disc3, EyeOff, Flame, Gamepad2, GitBranch, Layers, Play, RotateCcw,
+  ArrowRight, BarChart3, BookOpen, Brain, Check, ChevronDown, ChevronUp, Gamepad2, Layers, Play, RotateCcw,
   Settings2, Sparkles, Star, Target, Timer, Trophy, Users, Volume2, X, Zap,
 } from 'lucide-react'
 import type { Pokemon, PoolFilter } from '../data/types'
@@ -11,6 +11,7 @@ import { GameShell } from '../components/GameShell'
 import { PoolSelector, DEFAULT_POOL_FILTER, filterSummary } from '../components/PoolSelector'
 import { PlayerEditor } from '../components/PlayerEditor'
 import { Segmented, ToggleRow } from '../components/Toggle'
+import { PresetPicker } from '../components/SetupPresets'
 import { PokemonImage } from '../components/PokemonImage'
 import { ClueIcon } from '../components/ClueIcon'
 import {
@@ -29,6 +30,53 @@ interface TriviaConfig {
   categories: TriviaCategory[]
   difficulty: TriviaLevel
   filter: PoolFilter
+}
+
+interface TriviaPresetDef {
+  id: string
+  title: string
+  desc: string
+  icon: React.ReactNode
+  apply: Partial<TriviaConfig>
+}
+
+const ALL_TRIVIA_CATS: TriviaCategory[] = TRIVIA_CATEGORIES.map((c) => c.id)
+
+const TRIVIA_PRESETS: TriviaPresetDef[] = [
+  {
+    id: 'challenger', title: 'Challenger', icon: <Trophy size={17} />,
+    desc: 'Solo · 10 questions · mixed difficulty · all 9 categories · 20s timer',
+    apply: { playMode: 'solo', count: 10, difficulty: 'challenger', timer: true, timeLimit: 20, categories: [...ALL_TRIVIA_CATS] },
+  },
+  {
+    id: 'casual', title: 'Casual', icon: <Sparkles size={17} />,
+    desc: 'Solo · 10 questions · casual difficulty · all 9 categories · 30s timer',
+    apply: { playMode: 'solo', count: 10, difficulty: 'casual', timer: true, timeLimit: 30, categories: [...ALL_TRIVIA_CATS] },
+  },
+  {
+    id: 'master', title: 'Master', icon: <Brain size={17} />,
+    desc: 'Solo · 10 questions · master difficulty · all 9 categories · 20s timer',
+    apply: { playMode: 'solo', count: 10, difficulty: 'master', timer: true, timeLimit: 20, categories: [...ALL_TRIVIA_CATS] },
+  },
+  {
+    id: 'relaxed', title: 'Relaxed', icon: <Timer size={17} />,
+    desc: 'Solo · 10 questions · casual difficulty · all 9 categories · no timer',
+    apply: { playMode: 'solo', count: 10, difficulty: 'casual', timer: false, timeLimit: 20, categories: [...ALL_TRIVIA_CATS] },
+  },
+  {
+    id: 'party', title: 'Party pass & play', icon: <Users size={17} />,
+    desc: '2–6 players take turns · 5 questions each · mixed difficulty · 20s timer',
+    apply: { playMode: 'pass', count: 5, difficulty: 'challenger', timer: true, timeLimit: 20, categories: [...ALL_TRIVIA_CATS] },
+  },
+]
+
+function triviaMatchesPreset(config: TriviaConfig, apply: Partial<TriviaConfig>): boolean {
+  return (Object.keys(apply) as (keyof TriviaConfig)[]).every((key) => {
+    const a = config[key]
+    const b = apply[key]
+    if (Array.isArray(a) && Array.isArray(b)) return [...a].sort().join(',') === [...b].sort().join(',')
+    return a === b
+  })
 }
 
 const CAT_COLORS: Record<string, string> = {
@@ -58,13 +106,14 @@ export default function TriviaGamePage() {
     difficulty: 'challenger',
     filter: { ...DEFAULT_POOL_FILTER },
   }
-  const [config, setConfig] = useLocalState<TriviaConfig>('pokearena.trivia.config.v2', defaultConfig)
+  const [config, setConfig] = useLocalState<TriviaConfig>('pokearena.trivia.config.v3', defaultConfig)
   const patch = (p: Partial<TriviaConfig>) => setConfig((c) => ({ ...c, ...p }))
   const pool = useMemo(() => basePool(config.filter), [basePool, config.filter])
   const players = config.playMode === 'pass' ? config.players.map((n, i) => n.trim() || `Player ${i + 1}`) : ['You']
   const playerCount = players.length
 
   const [phase, setPhase] = useState<'setup' | 'playing' | 'revealed' | 'finished'>('setup')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [questions, setQuestions] = useState<TriviaQuestion[]>([])
   const [index, setIndex] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
@@ -185,6 +234,11 @@ export default function TriviaGamePage() {
       patch({ categories: on ? config.categories.filter((c) => c !== id) : [...config.categories, id] })
     }
     const canStart = pool.length > 0 && config.categories.length > 0
+    const activePreset = TRIVIA_PRESETS.find((p) => triviaMatchesPreset(config, p.apply)) || null
+    const applyPreset = (id: string) => {
+      const preset = TRIVIA_PRESETS.find((p) => p.id === id)
+      if (preset) setConfig((c) => ({ ...c, ...preset.apply }))
+    }
     return (
       <div className="page game-config">
         <div className="page-head">
@@ -193,7 +247,7 @@ export default function TriviaGamePage() {
             <h1 className="page-title">Trivia Blitz</h1>
             <p className="page-sub">
               Endless multiple-choice questions generated live from 1,025 species, 16,800+ Pokédex entries, 23 games, 900+ moves and 540 evolution chains.
-              Choose your categories, difficulty, scope and timer — then prove you’re the Professor’s favourite.
+              Pick a ready-made quiz style, then tweak format, difficulty, categories, scope or timer — prove you’re the Professor’s favourite.
             </p>
           </div>
           <div className="row wrap">
@@ -206,12 +260,29 @@ export default function TriviaGamePage() {
         <div className="config-layout">
           <div className="col" style={{ gap: 18 }}>
             <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">1</span><div><h3>Players, length &amp; pace</h3><p>Play solo or trade the device after every question.</p></div></div>
+              <div className="config-title"><span className="step-dot">1</span><div><h3>Pick a quiz style</h3><p>Prebuilt modes set players, length, difficulty, categories and pace at once — the full list is always under “Rules right now” on the right.</p></div></div>
+              <PresetPicker
+                presets={TRIVIA_PRESETS}
+                activeId={activePreset?.id ?? null}
+                onPick={applyPreset}
+                ariaLabel="Trivia Blitz play styles"
+                customNote="Custom rules — you’ve changed something from a preset. Pick a preset card to reset, or keep tweaking below."
+              />
+            </section>
+
+            <section className="card card-pad config-section">
+              <div className="config-title"><span className="step-dot">2</span><div><h3>Format, length &amp; pace</h3><p>Play solo or trade the device after every question.</p></div></div>
               <Segmented
+                full
                 value={config.playMode}
                 onChange={(v) => patch({ playMode: v })}
                 options={[{ value: 'solo', label: 'Solo quiz', icon: <Target size={14} /> }, { value: 'pass', label: 'Pass & play', icon: <Users size={14} /> }]}
               />
+              <div className="format-explain">
+                {config.playMode === 'pass'
+                  ? <><strong>How pass &amp; play works:</strong> players take turns in order, one question per turn, rotating until everyone has answered {config.count} question{config.count === 1 ? '' : 's'}. The answer reveals after each pick, then the device passes to the next player. Highest score wins.</>
+                  : <><strong>How solo works:</strong> you answer every question. Pick one of four choices; faster correct answers earn bonus points when the timer is on.</>}
+              </div>
               {config.playMode === 'pass' && (
                 <div className="mt-2">
                   <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={6} />
@@ -221,7 +292,7 @@ export default function TriviaGamePage() {
                 <div>
                   <div className="field-label"><Gamepad2 size={13} /> Questions {config.playMode === 'pass' ? 'per player' : ''}</div>
                   <Segmented full soft value={config.count} onChange={(v) => patch({ count: v })} options={[{ value: 5, label: '5' }, { value: 10, label: '10' }, { value: 15, label: '15' }, { value: 20, label: '20' }]} />
-                  <div className="field-help">{totalQ} questions in total.</div>
+                  <div className="field-help">{totalQ} question{totalQ === 1 ? '' : 's'} in total.</div>
                 </div>
                 <div>
                   <div className="field-label"><Timer size={13} /> Question timer</div>
@@ -234,32 +305,10 @@ export default function TriviaGamePage() {
                   )}
                 </div>
               </div>
-            </section>
 
-            <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">2</span><div><h3>Question categories</h3><p>Keep every category on, or remove the ones you’d rather skip.</p></div></div>
-              <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
-                <span className="pill pill-accent"><Check /> {config.categories.length} of {TRIVIA_CATEGORIES.length} enabled</span>
-                <button className="btn btn-secondary btn-sm" onClick={() => patch({ categories: TRIVIA_CATEGORIES.map((c) => c.id) })}><Sparkles /> Select all</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => patch({ categories: [] })}>Clear all</button>
-              </div>
-              <div className="clue-pick-grid">
-                {TRIVIA_CATEGORIES.map((c) => {
-                  const on = config.categories.includes(c.id)
-                  return (
-                    <button key={c.id} type="button" className={`clue-pick ${on ? 'active' : ''}`} style={{ ['--clue-color' as string]: CAT_COLORS[c.id] }} onClick={() => toggleCat(c.id)}>
-                      <span className="clue-pick-icon"><ClueIcon name={c.icon} /></span>
-                      <span style={{ flex: 1, minWidth: 0 }}><strong>{c.label}</strong><small>{c.desc}</small></span>
-                      <span className={`clue-check ${on ? 'on' : ''}`}>{on && <Check size={12} />}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              {config.categories.length === 0 && <div className="alert alert-bad mt-2">Pick at least one category to generate questions.</div>}
-            </section>
+              <div className="setup-divider" />
 
-            <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">3</span><div><h3>Difficulty</h3><p>Easy questions are broad recognition; hard ones demand real Pokédex mastery.</p></div></div>
+              <div className="field-label"><Layers size={13} /> Difficulty</div>
               <div className="difficulty-cards">
                 {TRIVIA_LEVELS.map((lv) => (
                   <button key={lv.id} className={`difficulty-card ${config.difficulty === lv.id ? 'active' : ''}`} onClick={() => patch({ difficulty: lv.id })}>
@@ -274,8 +323,47 @@ export default function TriviaGamePage() {
             </section>
 
             <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">4</span><div><h3>Question pool</h3><p>Questions feature Pokémon from this pool. Filter by gen, type, game, forms or special group.</p></div></div>
-              <PoolSelector filter={config.filter} onChange={(filter) => patch({ filter })} games={core.games} resultCount={pool.length} />
+              <button type="button" className="customize-toggle" onClick={() => setAdvancedOpen((o) => !o)} aria-expanded={advancedOpen}>
+                <span className="step-dot">3</span>
+                <span className="customize-toggle-text">
+                  <strong>Customize rules</strong>
+                  <small>{advancedOpen ? 'Hide question categories and Pokémon pool' : 'Question categories and Pokémon pool — click to open'}</small>
+                </span>
+                {advancedOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </button>
+
+              {advancedOpen ? (
+                <div className="customize-body">
+                  <div className="config-title" style={{ marginBottom: 10 }}><div><h3 style={{ fontSize: 15 }}>Question categories</h3><p>Keep every category on, or remove the ones you’d rather skip.</p></div></div>
+                  <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
+                    <span className="pill pill-accent"><Check /> {config.categories.length} of {TRIVIA_CATEGORIES.length} enabled</span>
+                    <button className="btn btn-secondary btn-sm" onClick={() => patch({ categories: TRIVIA_CATEGORIES.map((c) => c.id) })}><Sparkles /> Select all</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => patch({ categories: [] })}>Clear all</button>
+                  </div>
+                  <div className="clue-pick-grid">
+                    {TRIVIA_CATEGORIES.map((c) => {
+                      const on = config.categories.includes(c.id)
+                      return (
+                        <button key={c.id} type="button" className={`clue-pick ${on ? 'active' : ''}`} style={{ ['--clue-color' as string]: CAT_COLORS[c.id] }} onClick={() => toggleCat(c.id)}>
+                          <span className="clue-pick-icon"><ClueIcon name={c.icon} /></span>
+                          <span style={{ flex: 1, minWidth: 0 }}><strong>{c.label}</strong><small>{c.desc}</small></span>
+                          <span className={`clue-check ${on ? 'on' : ''}`}>{on && <Check size={12} />}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {config.categories.length === 0 && <div className="alert alert-bad mt-2">Pick at least one category to generate questions.</div>}
+
+                  <div className="setup-divider" />
+
+                  <div className="config-title" style={{ marginBottom: 10 }}><div><h3 style={{ fontSize: 15 }}>Question pool</h3><p>Questions feature Pokémon from this pool. Filter by gen, type, game, forms or special group.</p></div></div>
+                  <PoolSelector filter={config.filter} onChange={(filter) => patch({ filter })} games={core.games} resultCount={pool.length} />
+                </div>
+              ) : (
+                <div className="field-help" style={{ marginTop: 10 }}>
+                  Using {activePreset ? `“${activePreset.title}”` : 'custom rules'}: {config.categories.length} of {TRIVIA_CATEGORIES.length} categories, Pokémon pool of {pool.length.toLocaleString()} ({filterSummary(config.filter, core.games)}). Open this panel to change either.
+                </div>
+              )}
             </section>
           </div>
 
@@ -283,12 +371,19 @@ export default function TriviaGamePage() {
             <div className="card card-pad start-card">
               <div className="start-preview">
                 <div className="start-wheel"><Brain size={46} /></div>
-                <div className="eyebrow" style={{ margin: 0 }}><Sparkles size={13} /> Think fast</div>
+                <div className="eyebrow" style={{ margin: 0 }}><Sparkles size={13} /> {activePreset ? `${activePreset.title} style` : 'Custom style'}</div>
               </div>
-              <h3 className="start-title">Trivia Blitz</h3>
+              <h3 className="start-title">{activePreset ? activePreset.title : 'Custom rules'}</h3>
+              <div className="how-it-plays">
+                <strong>Rules right now</strong>
+                <p>
+                  {config.playMode === 'solo'
+                    ? `You answer every question: ${config.count} multiple-choice questions at ${TRIVIA_LEVELS.find((l) => l.id === config.difficulty)?.label} difficulty${config.timer ? `, ${config.timeLimit}s each` : ', no timer'}. Faster correct answers score more.`
+                    : `${playerCount} players rotate one question per turn until each has answered ${config.count} (${totalQ} total). ${config.timer ? `${config.timeLimit}s per question. ` : 'No timer. '}Faster correct answers score more. Highest total wins.`}
+                </p>
+              </div>
               <div className="summary-list">
-                <div><span>Pool</span><strong>{pool.length.toLocaleString()} Pokémon</strong></div>
-                <div><span>Scope</span><strong>{filterSummary(config.filter, core.games)}</strong></div>
+                <div><span>Pool</span><strong>{pool.length.toLocaleString()} Pokémon · {filterSummary(config.filter, core.games)}</strong></div>
                 <div><span>Format</span><strong>{config.playMode === 'solo' ? 'Solo quiz' : `${playerCount} players · pass & play`}</strong></div>
                 <div><span>Questions</span><strong>{totalQ} ({config.count} {config.playMode === 'pass' ? 'each' : 'total'})</strong></div>
                 <div><span>Categories</span><strong>{config.categories.length ? config.categories.map((c) => TRIVIA_CAT_BY_ID[c].label).join(', ') : 'None'}</strong></div>

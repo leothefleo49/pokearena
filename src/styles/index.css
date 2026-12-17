@@ -403,21 +403,23 @@ img { max-width: 100%; display: block; }
 .typeahead { position: relative; width: 100%; }
 .typeahead-input-wrap { position: relative; display: flex; align-items: center; }
 .typeahead-input-wrap > svg.lead { position: absolute; left: 15px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
-.typeahead-input-wrap .input { padding-left: 43px; padding-right: 84px; }
+.typeahead-input-wrap .input { padding-left: 43px; padding-right: 46px; }
 .typeahead-input-wrap .ta-right { position: absolute; right: 8px; display: flex; align-items: center; gap: 3px; }
-.ta-spinner { width: 16px; height: 16px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; margin-right: 6px; }
 .ta-clear { border: 0; background: transparent; color: var(--muted); padding: 6px; border-radius: 8px; display: grid; place-items: center; }
 .ta-clear:hover { background: var(--surface-2); color: var(--text); }
 .ta-clear svg { width: 15px; height: 15px; }
 .ta-menu { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 70; background: var(--surface-solid); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; animation: popIn .14s ease; max-height: 360px; overflow-y: auto; }
 .ta-head { padding: 8px 13px 5px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .ta-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; background: transparent; text-align: left; transition: background .1s ease; }
-.ta-item:hover, .ta-item.active { background: rgba(var(--accent-rgb), .1); }
+.ta-item:hover { background: rgba(var(--accent-rgb), .06); }
+.ta-item.active, .ta-item.active:hover { background: rgba(var(--accent-rgb), .13); }
 .ta-item-mark { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); flex: 0 0 28px; }
 .ta-item-mark svg { width: 14px; height: 14px; }
 .ta-item-main { min-width: 0; flex: 1; }
-.ta-item-name { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px; }
-.ta-item-name mark { background: transparent; color: var(--accent); }
+.ta-item-name { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ta-item-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ta-item-name mark { background: transparent; color: var(--accent); padding: 0; }
+.ta-exact { padding: 1px 6px; font-size: 9.5px; flex: 0 0 auto; }
 .ta-item-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; margin-top: 1px; }
 .ta-item-sub .type-dot { width: 6px; height: 6px; box-shadow: none; }
 .ta-item-dots { display: flex; gap: 3px; flex: 0 0 auto; }

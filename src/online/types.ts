@@ -13,16 +13,15 @@ export interface OnlineWheelConfig {
   clueTimer: number // 0 = off
   clues: ClueCategoryId[]
   allowSuggestions: boolean
-  autoSubmit: boolean
 }
 
 export interface OnlineWhosConfig {
   rounds: number
   imageMode: 'color' | 'silhouette' | 'mixed'
+  /** Tints silhouettes with the Pokémon's type colors (primary, or a blend of both for dual types). */
   silhouetteColor: boolean
   timeLimit: number // 0 = off
   allowSuggestions: boolean
-  autoSubmit: boolean
 }
 
 export interface OnlineTriviaConfig {
@@ -93,7 +92,6 @@ export interface WheelPublicSession {
   catchLimit: number
   clueTimer: number
   allowSuggestions: boolean
-  autoSubmit: boolean
   scores: Record<string, number>
   activePlayerIds: string[]
   catchesLeft: Record<string, number>
@@ -124,7 +122,6 @@ export interface WhosPublicSession {
   mode: 'color' | 'silhouette'
   silhouetteColor: boolean
   allowSuggestions: boolean
-  autoSubmit: boolean
   imageId: number
   startedAt: number
   timeLimit: number

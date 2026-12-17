@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeftRight, ArrowRight, BookOpen, Check, ChevronLeft, ChevronRight, Download, Dices, Disc3, Eye, FlaskConical,
   Grid3X3, Heart, Layers, Lightbulb, ListChecks, Plus, RefreshCw, RotateCcw, Search, Shield, Shuffle, Sparkles, Swords,
-  Target, Trash2, TrendingUp, Trophy, Users, X, Zap,
+  Target, Trash2, TrendingUp, Trophy, Users, X, Zap, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import type { Pokemon } from '../data/types'
 import { useData } from '../data/DataContext'
@@ -85,10 +85,15 @@ function TypeChartTab() {
   const { core } = useData()
   const [rules, setRules] = useState<RulesGen>('modern')
   const [mode, setMode] = useState<'attack' | 'defend'>('attack')
+  const [zoom, setZoom] = useState(1)
   const [hover, setHover] = useState<{ r: string | null; c: string | null }>({ r: null, c: null })
   const chart = useMemo(() => getTypeChart(core.typeChart, rules), [core.typeChart, rules])
   const types = availableTypes(rules)
   const meta = RULES_META.find((r) => r.id === rules)!
+  const zoomIn = () => setZoom((z) => Math.min(2.5, Math.round((z + 0.25) * 100) / 100))
+  const zoomOut = () => setZoom((z) => Math.max(1, Math.round((z - 0.25) * 100) / 100))
+  const cellHeightPx = Math.round(36 + (zoom - 1) * 20)
+  const cellFontPx = Math.round(12 + (zoom - 1) * 4)
   const cellBg = (m: number) => {
     if (mode === 'defend') {
       // transposed: row is defender, col is attacker
@@ -119,16 +124,37 @@ function TypeChartTab() {
       </div>
 
       <div className="card card-pad typechart-card">
-        <div className="scroll-hint show-mobile">
-          <ArrowLeftRight size={14} /> Swipe or scroll the chart in any direction — both sliders stay visible on small screens.
+        <div className="typechart-toolbar">
+          <div className="typechart-toolbar-info">
+            <Grid3X3 size={14} />
+            <span>The whole chart fits your screen by default. Zoom in for detail — the page still scrolls normally.</span>
+          </div>
+          <div className="tc-zoom-controls" role="group" aria-label="Chart zoom">
+            <button type="button" className="btn btn-secondary btn-sm tc-zoom-btn" onClick={zoomOut} disabled={zoom <= 1} aria-label="Zoom out" title="Zoom out"><ZoomOut size={15} /></button>
+            <span className="tc-zoom-value mono" aria-live="polite">{zoom === 1 ? 'Fit · 100%' : `${Math.round(zoom * 100)}%`}</span>
+            <button type="button" className="btn btn-secondary btn-sm tc-zoom-btn" onClick={zoomIn} disabled={zoom >= 2.5} aria-label="Zoom in" title="Zoom in"><ZoomIn size={15} /></button>
+            <button type="button" className="btn btn-secondary btn-sm tc-zoom-reset" onClick={() => setZoom(1)} disabled={zoom === 1}><RotateCcw size={13} /> Reset fit</button>
+          </div>
         </div>
-        <div className="typechart-scroll">
-          <table className="typechart">
+        {zoom > 1 && (
+          <div className="scroll-hint">
+            <ArrowLeftRight size={14} /> Zoomed to {Math.round(zoom * 100)}% — drag the slider or swipe sideways on the chart. The page itself still scrolls with the mouse wheel or vertical swipe.
+          </div>
+        )}
+        <div className={`typechart-scroll ${zoom > 1 ? 'is-zoomed' : ''}`}>
+          <table
+            className="typechart"
+            style={{ width: `${Math.round(zoom * 100)}%`, ['--tc-cell-h' as string]: `${cellHeightPx}px`, ['--tc-font-size' as string]: `${cellFontPx}px` }}
+          >
+            <colgroup>
+              <col className="tc-col-corner" />
+              {types.map((t) => <col key={t} />)}
+            </colgroup>
             <thead>
               <tr>
                 <th className="tc-corner">{mode === 'attack' ? 'ATK ↓ / DEF →' : 'DEF ↓ / ATK →'}</th>
                 {types.map((t) => {
-                  const dim = mode === 'attack' ? hover.c === t : hover.c === t
+                  const dim = hover.c === t
                   return (
                     <th key={t} className={`tc-col-head ${dim ? 'hl' : ''}`} style={typeVars(t)} title={t}>
                       <TypeIcon type={t} size={16} />
@@ -142,7 +168,7 @@ function TypeChartTab() {
               {types.map((rowT) => (
                 <tr key={rowT} className={hover.r === rowT ? 'hl' : ''}>
                   <th className="tc-row-head" style={typeVars(rowT)}>
-                    <TypeIcon type={rowT} size={14} /> {rowT[0].toUpperCase() + rowT.slice(1)}
+                    <TypeIcon type={rowT} size={14} /> <span>{rowT[0].toUpperCase() + rowT.slice(1)}</span>
                   </th>
                   {types.map((colT) => {
                     const mult = mode === 'attack' ? chart[rowT]?.[colT] ?? 1 : chart[colT]?.[rowT] ?? 1
@@ -423,7 +449,6 @@ function TeamTab() {
               onPick={(p) => add(p)}
               onSubmit={(match, raw) => add(match || findPokemon(base, raw))}
               allowSuggestions
-              autoSubmit={false}
               placeholder={team.length >= 6 ? 'Team is full — remove someone to add another' : 'Add a Pokémon to your team…'}
               disabled={team.length >= 6}
               size="md"
@@ -523,7 +548,6 @@ function CompareSlot({ label, selected, onSelect }: { label: string; selected: P
         onPick={(p) => onSelect(p)}
         onSubmit={(match, raw) => { const p = match || findPokemon(pool, raw); if (p) onSelect(p) }}
         allowSuggestions
-        autoSubmit={false}
         placeholder="Search a Pokémon…"
         size="md"
         hintText="Pick a suggestion or press Enter on an exact name."

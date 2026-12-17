@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowRight, Ban, Check, CircleHelp, Disc3, Eye, Gamepad2, Lightbulb, Play, Plus, RotateCcw, Settings2, Sparkles, Star,
+  ArrowRight, Ban, Check, ChevronDown, ChevronUp, Disc3, Eye, Gamepad2, Lightbulb, Play, RotateCcw, Settings2, Sparkles,
   Target, Timer, Trophy, Users, Volume2, X, Zap,
 } from 'lucide-react'
 import type { Pokemon, PoolFilter } from '../data/types'
@@ -14,6 +14,7 @@ import { TypeBadge } from '../components/TypeBadge'
 import { PoolSelector, DEFAULT_POOL_FILTER, filterSummary } from '../components/PoolSelector'
 import { PlayerEditor, sanitizePlayers } from '../components/PlayerEditor'
 import { Segmented, ToggleRow } from '../components/Toggle'
+import { PresetPicker } from '../components/SetupPresets'
 import { ClueIcon } from '../components/ClueIcon'
 import {
   CLUE_BY_ID, CLUE_DEFS, DEFAULT_CLUE_IDS, buildClue, selectableClueIds, validClueIdsFor,
@@ -33,7 +34,41 @@ interface WheelConfig {
   filter: PoolFilter
   enabledClues: ClueCategoryId[]
   allowSuggestions: boolean
-  autoSubmit: boolean
+}
+
+interface WheelPresetDef {
+  id: string
+  title: string
+  desc: string
+  icon: React.ReactNode
+  apply: Partial<WheelConfig>
+}
+
+const WHEEL_PRESETS: WheelPresetDef[] = [
+  {
+    id: 'solo', title: 'Solo clue hunt', icon: <Target size={17} />,
+    desc: 'Solo · first to 3 · 1 catch per round · spin clues manually · classic categories',
+    apply: { playMode: 'solo', targetPoints: 3, catchLimit: 1, timer: false, clueTime: 45, enabledClues: [...DEFAULT_CLUE_IDS], allowSuggestions: false },
+  },
+  {
+    id: 'party', title: 'Party showdown', icon: <Users size={17} />,
+    desc: '2–8 players on one screen · first to 5 · 2 catches per round · manual spins · classic categories',
+    apply: { playMode: 'local', targetPoints: 5, catchLimit: 2, timer: false, clueTime: 45, enabledClues: [...DEFAULT_CLUE_IDS], allowSuggestions: false },
+  },
+  {
+    id: 'marathon', title: 'Timed marathon', icon: <Timer size={17} />,
+    desc: 'Solo · first to 7 · 2 catches per round · a new clue every 30s · all 27 categories · suggestions on',
+    apply: { playMode: 'solo', targetPoints: 7, catchLimit: 2, timer: true, clueTime: 30, enabledClues: CLUE_DEFS.map((c) => c.id), allowSuggestions: true },
+  },
+]
+
+function wheelMatchesPreset(config: WheelConfig, apply: Partial<WheelConfig>): boolean {
+  return (Object.keys(apply) as (keyof WheelConfig)[]).every((key) => {
+    const a = config[key]
+    const b = apply[key]
+    if (Array.isArray(a) && Array.isArray(b)) return [...a].sort().join(',') === [...b].sort().join(',')
+    return a === b
+  })
 }
 
 interface WPlayer { id: string; name: string; color: string; isBot?: boolean }
@@ -50,7 +85,7 @@ type Phase = 'setup' | 'ready' | 'spinning' | 'active' | 'roundOver' | 'ban' | '
 
 export default function WheelGamePage() {
   const { core, details, basePool } = useData()
-  const { settings, updateSettings, stats, recordResult } = useApp()
+  const { settings, stats, recordResult } = useApp()
   const ctx = useMemo(() => ({ core, details }), [core, details])
 
   const defaultConfig: WheelConfig = {
@@ -63,9 +98,8 @@ export default function WheelGamePage() {
     filter: { ...DEFAULT_POOL_FILTER },
     enabledClues: [...DEFAULT_CLUE_IDS],
     allowSuggestions: false,
-    autoSubmit: settings.answerMode === 'auto',
   }
-  const [config, setConfig] = useLocalState<WheelConfig>('pokearena.wheel.config.v2', defaultConfig)
+  const [config, setConfig] = useLocalState<WheelConfig>('pokearena.wheel.config.v3', defaultConfig)
   const patch = (p: Partial<WheelConfig>) => setConfig((c) => ({ ...c, ...p }))
   const pool = useMemo(() => basePool(config.filter), [basePool, config.filter])
   const players: WPlayer[] = useMemo(() => (
@@ -75,6 +109,7 @@ export default function WheelGamePage() {
   ), [config.playMode, config.players])
 
   const [phase, setPhase] = useState<Phase>('setup')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [round, setRound] = useState(1)
   const [secret, setSecret] = useState<Pokemon | null>(null)
   const [scores, setScores] = useState<Record<string, number>>({})
@@ -335,6 +370,11 @@ export default function WheelGamePage() {
       patch({ enabledClues: on ? config.enabledClues.filter((x) => x !== id) : [...config.enabledClues, id] })
     }
     const canStart = pool.length > 0 && config.enabledClues.length > 0
+    const activePreset = WHEEL_PRESETS.find((p) => wheelMatchesPreset(config, p.apply)) || null
+    const applyPreset = (id: string) => {
+      const preset = WHEEL_PRESETS.find((p) => p.id === id)
+      if (preset) setConfig((c) => ({ ...c, ...preset.apply }))
+    }
     return (
       <div className="page game-config">
         <div className="page-head">
@@ -343,7 +383,7 @@ export default function WheelGamePage() {
             <h1 className="page-title">Secret Pokémon: Wheel of Clues</h1>
             <p className="page-sub">
               One secret Pokémon hides behind the wheel. Each spin reveals another clue — colour, egg group, stat, cry, a Pokédex snippet and more.
-              Catch it before your rivals, race to {config.targetPoints} points, and as round winner you can ban one clue category from the wheel forever.
+              Pick a ready-made play style, or open Customize rules to fine-tune clues, timers and catches. Answers always wait for Enter or Catch it.
             </p>
           </div>
           <div className="row wrap">
@@ -356,7 +396,18 @@ export default function WheelGamePage() {
         <div className="config-layout">
           <div className="col" style={{ gap: 18 }}>
             <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">1</span><div><h3>Players &amp; match format</h3><p>Hot-seat party on one screen, or a solo clue hunt.</p></div></div>
+              <div className="config-title"><span className="step-dot">1</span><div><h3>Pick a play style</h3><p>Prebuilt modes set the core rules at once — the full list is always under “Rules right now” on the right.</p></div></div>
+              <PresetPicker
+                presets={WHEEL_PRESETS}
+                activeId={activePreset?.id ?? null}
+                onPick={applyPreset}
+                ariaLabel="Wheel of Clues play styles"
+                customNote="Custom rules — you’ve changed something from a preset. Pick a preset card to reset, or keep tweaking below."
+              />
+            </section>
+
+            <section className="card card-pad config-section">
+              <div className="config-title"><span className="step-dot">2</span><div><h3>Format &amp; core rules</h3><p>Who is playing, how many points win, and how many wrong catches each player gets per round.</p></div></div>
               <Segmented
                 value={config.playMode}
                 onChange={(v) => patch({ playMode: v })}
@@ -365,13 +416,15 @@ export default function WheelGamePage() {
                   { value: 'local', label: 'Local party (pass & play)', icon: <Users size={14} /> },
                 ]}
               />
-              {config.playMode === 'local' ? (
+              <div className="format-explain">
+                {config.playMode === 'local'
+                  ? <><strong>How the party works:</strong> everyone shares this screen and calls catches out loud. A wrong recognised catch spends one of that player’s catches for the round; when everyone is out, the round is revealed. First to the target score wins, and each round winner bans one clue category.</>
+                  : <><strong>How solo works:</strong> you hunt alone. A wrong recognised catch spends one of your catches; run out and the round is revealed. Reach the target score in as few rounds as possible — each round winner bans one clue category.</>}
+              </div>
+              {config.playMode === 'local' && (
                 <div className="mt-2">
                   <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={8} />
-                  <div className="field-help">Everyone shares this screen and locks in catches out loud. First to the target score wins. Round winners choose a clue category to ban from the wheel.</div>
                 </div>
-              ) : (
-                <div className="field-help mt-1">You have one goal: reach the target score in as few rounds as possible. Keep spinning for extra clues whenever you’re stuck, and mind your catch limit.</div>
               )}
               <div className="config-grid-2 mt-2">
                 <div>
@@ -381,83 +434,91 @@ export default function WheelGamePage() {
                 <div>
                   <div className="field-label"><Target size={13} /> Catches per round</div>
                   <Segmented
-                    full soft
+                    full
+                    soft
                     value={config.catchLimit}
                     onChange={(v) => patch({ catchLimit: v })}
                     options={[{ value: 1, label: '1 · sudden death' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 99, label: 'Unlimited' }]}
                   />
                 </div>
               </div>
-              <div className="field-help">A wrong recognised catch spends one catch. Run out and you’re out for that round (in solo, the round is revealed).</div>
+              <div className="field-help">A wrong recognised catch spends one catch. Run out and you’re out for that round (in solo, the round is revealed). Unrecognised spellings never cost a catch.</div>
             </section>
 
             <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">2</span><div><h3>The wheel’s clue categories</h3><p>Toggle every clue you want in the wheel. Used clues won’t repeat; banned clues leave the wheel.</p></div></div>
-              <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
-                <span className="pill pill-accent"><Check /> {config.enabledClues.length} of {CLUE_DEFS.length} enabled</span>
-                <button className="btn btn-secondary btn-sm" onClick={() => patch({ enabledClues: [...DEFAULT_CLUE_IDS] })}><RotateCcw /> Classic wheel</button>
-                <button className="btn btn-secondary btn-sm" onClick={() => patch({ enabledClues: CLUE_DEFS.map((c) => c.id) })}><Sparkles /> Everything</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => patch({ enabledClues: [] })}>Clear all</button>
-              </div>
-              <div className="clue-pick-grid">
-                {CLUE_DEFS.map((c) => {
-                  const on = config.enabledClues.includes(c.id)
-                  return (
-                    <button key={c.id} type="button" className={`clue-pick ${on ? 'active' : ''}`} style={{ ['--clue-color' as string]: c.color }} onClick={() => toggleClue(c.id)} title={c.desc}>
-                      <span className="clue-pick-icon"><ClueIcon name={c.icon} /></span>
-                      <span style={{ flex: 1, minWidth: 0 }}><strong>{c.label}</strong><small>{c.desc}</small></span>
-                      <span className={`clue-check ${on ? 'on' : ''}`}>{on && <Check size={12} />}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              {config.enabledClues.length === 0 && <div className="alert alert-bad mt-2">Enable at least one clue category to spin the wheel.</div>}
-            </section>
+              <button type="button" className="customize-toggle" onClick={() => setAdvancedOpen((o) => !o)} aria-expanded={advancedOpen}>
+                <span className="step-dot">3</span>
+                <span className="customize-toggle-text">
+                  <strong>Customize rules</strong>
+                  <small>{advancedOpen ? 'Hide clue categories, timers, suggestions and Pokémon pool' : 'Clue categories, clue timer, spelling suggestions and Pokémon pool — click to open'}</small>
+                </span>
+                {advancedOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </button>
 
-            <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">3</span><div><h3>Timers, answers &amp; suggestions</h3><p>Relaxed clue-hunting or frantic spins — your call.</p></div></div>
-              <div className="config-grid-2">
-                <div>
-                  <div className="field-label"><Zap size={13} /> Answer style</div>
-                  <Segmented
-                    full
-                    value={config.autoSubmit ? 'auto' : 'confident'}
-                    onChange={(v) => patch({ autoSubmit: v === 'auto' })}
-                    options={[{ value: 'confident', label: 'Confident — Enter / Catch' }, { value: 'auto', label: 'Auto-catch exact name' }]}
-                  />
-                </div>
-                <div>
-                  <div className="field-label"><CircleHelp size={13} /> Spelling suggestions</div>
-                  <ToggleRow
-                    checked={config.allowSuggestions}
-                    onChange={(v) => patch({ allowSuggestions: v })}
-                    title="Typeahead suggestions"
-                    desc="Off by default for Wheel of Clues so it stays a true test of knowledge."
-                    icon={<Lightbulb size={15} />}
-                  />
-                </div>
-              </div>
-              <div className="mt-1">
-                <ToggleRow
-                  checked={config.timer}
-                  onChange={(v) => patch({ timer: v })}
-                  title="Clue timer"
-                  desc="Optional countdown on each revealed clue. When it runs out, the wheel spins the next clue automatically."
-                  icon={<Timer size={15} />}
-                />
-                {config.timer && (
-                  <div className="inline-range-row">
-                    <span className="field-label" style={{ margin: 0 }}>Seconds per clue</span>
-                    <input type="range" min={15} max={120} step={5} value={config.clueTime} onChange={(e) => patch({ clueTime: Number(e.target.value) })} className="range" />
-                    <span className="pill pill-accent mono">{config.clueTime}s</span>
+              {advancedOpen ? (
+                <div className="customize-body">
+                  <div className="config-title" style={{ marginBottom: 10 }}><div><h3 style={{ fontSize: 15 }}>The wheel’s clue categories</h3><p>Toggle every clue you want in the wheel. Used clues won’t repeat; banned clues leave the wheel.</p></div></div>
+                  <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
+                    <span className="pill pill-accent"><Check /> {config.enabledClues.length} of {CLUE_DEFS.length} enabled</span>
+                    <button className="btn btn-secondary btn-sm" onClick={() => patch({ enabledClues: [...DEFAULT_CLUE_IDS] })}><RotateCcw /> Classic wheel</button>
+                    <button className="btn btn-secondary btn-sm" onClick={() => patch({ enabledClues: CLUE_DEFS.map((c) => c.id) })}><Sparkles /> Everything</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => patch({ enabledClues: [] })}>Clear all</button>
                   </div>
-                )}
-              </div>
-            </section>
+                  <div className="clue-pick-grid">
+                    {CLUE_DEFS.map((c) => {
+                      const on = config.enabledClues.includes(c.id)
+                      return (
+                        <button key={c.id} type="button" className={`clue-pick ${on ? 'active' : ''}`} style={{ ['--clue-color' as string]: c.color }} onClick={() => toggleClue(c.id)} title={c.desc}>
+                          <span className="clue-pick-icon"><ClueIcon name={c.icon} /></span>
+                          <span style={{ flex: 1, minWidth: 0 }}><strong>{c.label}</strong><small>{c.desc}</small></span>
+                          <span className={`clue-check ${on ? 'on' : ''}`}>{on && <Check size={12} />}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {config.enabledClues.length === 0 && <div className="alert alert-bad mt-2">Enable at least one clue category to spin the wheel.</div>}
 
-            <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">4</span><div><h3>Pokémon pool</h3><p>Restrict the secret Pokémon by generation, type, game, forms or special group.</p></div></div>
-              <PoolSelector filter={config.filter} onChange={(filter) => patch({ filter })} games={core.games} resultCount={pool.length} />
+                  <div className="setup-divider" />
+
+                  <div className="config-title" style={{ marginBottom: 10 }}><div><h3 style={{ fontSize: 15 }}>Timers &amp; suggestions</h3><p>Relaxed clue-hunting or frantic spins — your call. Answers always wait for Enter or Catch it.</p></div></div>
+                  <div className="alert alert-info" style={{ fontSize: 12.5 }}>
+                    <Target size={15} />
+                    <span><strong>Typed answers never auto-submit.</strong> Press Enter or click Catch it to lock in a guess{config.allowSuggestions ? '; suggestions only fill the box.' : '.'}</span>
+                  </div>
+                  <div className="mt-1">
+                    <ToggleRow
+                      checked={config.allowSuggestions}
+                      onChange={(v) => patch({ allowSuggestions: v })}
+                      title="Typeahead spelling suggestions"
+                      desc="Off by default for Wheel of Clues so it stays a true test of knowledge. Suggestions only fill the box — they never submit."
+                      icon={<Lightbulb size={15} />}
+                    />
+                    <ToggleRow
+                      checked={config.timer}
+                      onChange={(v) => patch({ timer: v })}
+                      title="Clue timer"
+                      desc="Optional countdown on each revealed clue. When it runs out, the wheel spins the next clue automatically."
+                      icon={<Timer size={15} />}
+                    />
+                    {config.timer && (
+                      <div className="inline-range-row">
+                        <span className="field-label" style={{ margin: 0 }}>Seconds per clue</span>
+                        <input type="range" min={15} max={120} step={5} value={config.clueTime} onChange={(e) => patch({ clueTime: Number(e.target.value) })} className="range" />
+                        <span className="pill pill-accent mono">{config.clueTime}s</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="setup-divider" />
+
+                  <div className="config-title" style={{ marginBottom: 10 }}><div><h3 style={{ fontSize: 15 }}>Pokémon pool</h3><p>Restrict the secret Pokémon by generation, type, game, forms or special group.</p></div></div>
+                  <PoolSelector filter={config.filter} onChange={(filter) => patch({ filter })} games={core.games} resultCount={pool.length} />
+                </div>
+              ) : (
+                <div className="field-help" style={{ marginTop: 10 }}>
+                  Using {activePreset ? `“${activePreset.title}”` : 'custom rules'}: {config.enabledClues.length} clue categories, {config.timer ? `a new clue every ${config.clueTime}s` : 'manual clue spins'}, suggestions {config.allowSuggestions ? 'on' : 'off'}, pool of {pool.length.toLocaleString()} Pokémon. Open this panel to change any of them.
+                </div>
+              )}
             </section>
           </div>
 
@@ -465,23 +526,31 @@ export default function WheelGamePage() {
             <div className="card card-pad start-card">
               <div className="start-preview">
                 <div className="start-wheel"><Disc3 size={46} /></div>
-                <div className="eyebrow" style={{ margin: 0 }}><Sparkles size={13} /> Spin · deduce · catch</div>
+                <div className="eyebrow" style={{ margin: 0 }}><Sparkles size={13} /> {activePreset ? `${activePreset.title} style` : 'Custom style'}</div>
               </div>
-              <h3 className="start-title">Wheel of Clues</h3>
+              <h3 className="start-title">{activePreset ? activePreset.title : 'Custom rules'}</h3>
+              <div className="how-it-plays">
+                <strong>Rules right now</strong>
+                <p>
+                  {config.playMode === 'solo'
+                    ? `Solo clue hunt. You get ${config.catchLimit >= 99 ? 'unlimited catches' : `${config.catchLimit} catch${config.catchLimit === 1 ? '' : 'es'} per round`}; running out reveals the round. First to ${config.targetPoints} point${config.targetPoints === 1 ? '' : 's'} wins, and each round winner bans a clue category.`
+                    : `Local party of ${players.length} on one screen. ${config.catchLimit >= 99 ? 'Unlimited catches' : `${config.catchLimit} catch${config.catchLimit === 1 ? '' : 'es'} per player per round`}; when everyone is out the round reveals. First to ${config.targetPoints} win${config.targetPoints === 1 ? 's' : ''}, and round winners ban a clue category.`}
+                </p>
+              </div>
               <div className="summary-list">
-                <div><span>Pool</span><strong>{pool.length.toLocaleString()} Pokémon</strong></div>
-                <div><span>Scope</span><strong>{filterSummary(config.filter, core.games)}</strong></div>
+                <div><span>Pool</span><strong>{pool.length.toLocaleString()} Pokémon · {filterSummary(config.filter, core.games)}</strong></div>
                 <div><span>Format</span><strong>{config.playMode === 'solo' ? 'Solo clue hunt' : `${players.length} players · local party`}</strong></div>
                 <div><span>Target</span><strong>{config.targetPoints} {config.targetPoints === 1 ? 'point' : 'points'}</strong></div>
                 <div><span>Catches</span><strong>{config.catchLimit >= 99 ? 'Unlimited' : config.catchLimit === 1 ? '1 · sudden death' : config.catchLimit} per round</strong></div>
                 <div><span>Wheel</span><strong>{config.enabledClues.length} clue categories</strong></div>
-                <div><span>Clue timer</span><strong>{config.timer ? `${config.clueTime}s per clue` : 'Off (take your time)'}</strong></div>
-                <div><span>Suggestions</span><strong>{config.allowSuggestions ? 'On' : 'Off'}</strong></div>
+                <div><span>Clue timer</span><strong>{config.timer ? `${config.clueTime}s per clue` : 'Off (spin manually)'}</strong></div>
+                <div><span>Suggestions</span><strong>{config.allowSuggestions ? 'On — fill only' : 'Off'}</strong></div>
+                <div><span>Submitting</span><strong>Enter or Catch it</strong></div>
               </div>
               <div className="how-to-mini">
                 <div><b>1</b> Spin the wheel to reveal a clue about the secret Pokémon.</div>
-                <div><b>2</b> Type a catch. Wrong catches cost one of your catches for the round.</div>
-                <div><b>3</b> Stuck? Spin again for another clue — but first to the target score wins.</div>
+                <div><b>2</b> Type a catch and press Enter or Catch it. Wrong recognised catches cost one catch.</div>
+                <div><b>3</b> Stuck? Spin again for another clue — first to the target score wins.</div>
               </div>
               {!canStart ? (
                 <div className="alert alert-bad mt-2">Select at least one Pokémon and one clue category.</div>
@@ -672,13 +741,12 @@ export default function WheelGamePage() {
                           onChange={(v) => { setInput(v); if (error) setError('') }}
                           onSubmit={handleGuess}
                           allowSuggestions={config.allowSuggestions}
-                          autoSubmit={config.autoSubmit}
                           size="lg"
                           placeholder={config.playMode === 'local' ? `What is ${actor.name} catching?` : 'Type the secret Pokémon…'}
                           inputRef={inputRef}
                           hintText={config.allowSuggestions
-                            ? 'Suggestions are on for spelling help. Type a name and catch it.'
-                            : 'No suggestions in this mode — type the full name and press Enter or hit Catch.'}
+                            ? 'Suggestions only fill the box. Finish the name, then press Enter or click Catch it.'
+                            : 'No suggestions in this mode — type the full name and press Enter or click Catch it.'}
                         />
                       </div>
                       {error && <div className="alert alert-bad mt-2"><X size={15} /> {error}</div>}

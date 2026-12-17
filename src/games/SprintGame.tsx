@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowRight, Check, Clock, Gamepad2, Keyboard, Play, RotateCcw, Settings2, Sparkles, Star, Target, Timer, Trophy,
+  ArrowRight, Check, ChevronDown, ChevronUp, Clock, CornerDownLeft, Keyboard, Play, RotateCcw, Settings2, Sparkles, Star, Target, Timer, Trophy,
   Users, X, Zap,
 } from 'lucide-react'
 import type { Pokemon, PoolFilter } from '../data/types'
@@ -13,6 +13,7 @@ import { PokemonImage } from '../components/PokemonImage'
 import { PoolSelector, DEFAULT_POOL_FILTER, filterSummary } from '../components/PoolSelector'
 import { PlayerEditor } from '../components/PlayerEditor'
 import { Segmented, ToggleRow } from '../components/Toggle'
+import { PresetPicker } from '../components/SetupPresets'
 import { findPokemon, type ImageStyle } from '../lib/pokemon'
 import { fireConfetti, playCry, sfx, stopCry } from '../lib/audio'
 import { PLAYER_COLORS } from '../lib/constants'
@@ -23,7 +24,41 @@ interface SprintConfig {
   duration: number
   filter: PoolFilter
   allowSuggestions: boolean
-  autoSubmit: boolean
+}
+
+interface SprintPresetDef {
+  id: string
+  title: string
+  desc: string
+  icon: React.ReactNode
+  apply: Partial<SprintConfig>
+}
+
+const SPRINT_PRESETS: SprintPresetDef[] = [
+  {
+    id: 'quick', title: 'Quick 60', icon: <Timer size={17} />,
+    desc: 'Solo · 60 seconds · spelling suggestions on · all Pokémon',
+    apply: { playMode: 'solo', duration: 60, allowSuggestions: true },
+  },
+  {
+    id: 'blitz', title: 'Blitz 30', icon: <Zap size={17} />,
+    desc: 'Solo · 30 seconds · no suggestions (hard mode) · all Pokémon',
+    apply: { playMode: 'solo', duration: 30, allowSuggestions: false },
+  },
+  {
+    id: 'party', title: 'Party relay', icon: <Users size={17} />,
+    desc: '2–8 players take turns · 60 seconds each · suggestions on · all Pokémon',
+    apply: { playMode: 'pass', duration: 60, allowSuggestions: true },
+  },
+  {
+    id: 'marathon', title: 'Marathon 120', icon: <Target size={17} />,
+    desc: 'Solo · 120 seconds · spelling suggestions on · all Pokémon',
+    apply: { playMode: 'solo', duration: 120, allowSuggestions: true },
+  },
+]
+
+function sprintMatchesPreset(config: SprintConfig, apply: Partial<SprintConfig>): boolean {
+  return (Object.keys(apply) as (keyof SprintConfig)[]).every((key) => config[key] === apply[key])
 }
 
 export default function SprintGamePage() {
@@ -35,15 +70,15 @@ export default function SprintGamePage() {
     duration: 60,
     filter: { ...DEFAULT_POOL_FILTER },
     allowSuggestions: true,
-    autoSubmit: settings.answerMode === 'auto',
   }
-  const [config, setConfig] = useLocalState<SprintConfig>('pokearena.sprint.config.v2', defaultConfig)
+  const [config, setConfig] = useLocalState<SprintConfig>('pokearena.sprint.config.v3', defaultConfig)
   const patch = (p: Partial<SprintConfig>) => setConfig((c) => ({ ...c, ...p }))
   const pool = useMemo(() => basePool(config.filter), [basePool, config.filter])
   const players = config.playMode === 'pass' ? config.players.map((n, i) => n.trim() || `Player ${i + 1}`) : ['You']
   const playerCount = players.length
 
   const [phase, setPhase] = useState<'setup' | 'ready' | 'playing' | 'finished'>('setup')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [turnIndex, setTurnIndex] = useState(0)
   const [namedLists, setNamedLists] = useState<Pokemon[][]>([[]])
   const [input, setInput] = useState('')
@@ -149,7 +184,11 @@ export default function SprintGamePage() {
 
   /* ============================== Setup ============================== */
   if (phase === 'setup') {
-    const total = config.duration
+    const activePreset = SPRINT_PRESETS.find((p) => sprintMatchesPreset(config, p.apply)) || null
+    const applyPreset = (id: string) => {
+      const preset = SPRINT_PRESETS.find((p) => p.id === id)
+      if (preset) setConfig((c) => ({ ...c, ...preset.apply }))
+    }
     return (
       <div className="page game-config">
         <div className="page-head">
@@ -157,35 +196,53 @@ export default function SprintGamePage() {
             <div className="eyebrow"><Keyboard size={13} /> Typing speed challenge</div>
             <h1 className="page-title">Poké Sprint</h1>
             <p className="page-sub">
-              How many Pokémon can you name before the clock hits zero? Pick a scope — every Pokémon, just the starters, one type, one game, one generation —
-              then type as many different names as you can. Spelling suggestions help you keep your flow.
+              How many Pokémon can you name before the clock hits zero? Start from a ready-made sprint, then tweak the format, suggestions or scope.
+              Every name waits for Enter or Catch — nothing submits while you type.
             </p>
           </div>
           <div className="row wrap">
             <span className="pill"><Timer /> 30–120 second runs</span>
             <span className="pill"><Users /> Solo or party relay</span>
-            <span className="pill"><Sparkles /> Smart spelling suggestions</span>
+            <span className="pill"><Sparkles /> Optional spelling suggestions</span>
           </div>
         </div>
 
         <div className="config-layout">
           <div className="col" style={{ gap: 18 }}>
             <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">1</span><div><h3>Format &amp; time</h3><p>One solo sprint, or each player takes a timed turn and the highest count wins.</p></div></div>
+              <div className="config-title"><span className="step-dot">1</span><div><h3>Pick a sprint style</h3><p>Prebuilt modes set format, time and typing help at once — the full list is always under “Rules right now” on the right.</p></div></div>
+              <PresetPicker
+                presets={SPRINT_PRESETS}
+                activeId={activePreset?.id ?? null}
+                onPick={applyPreset}
+                ariaLabel="Poké Sprint play styles"
+                customNote="Custom rules — you’ve changed something from a preset. Pick a preset card to reset, or keep tweaking below."
+              />
+            </section>
+
+            <section className="card card-pad config-section">
+              <div className="config-title"><span className="step-dot">2</span><div><h3>Format &amp; time</h3><p>One solo sprint, or each player takes a timed turn and the highest unique count wins.</p></div></div>
               <Segmented
+                full
                 value={config.playMode}
                 onChange={(v) => patch({ playMode: v })}
                 options={[{ value: 'solo', label: 'Solo sprint', icon: <Target size={14} /> }, { value: 'pass', label: 'Party relay (pass & play)', icon: <Users size={14} /> }]}
               />
+              <div className="format-explain">
+                {config.playMode === 'pass'
+                  ? <><strong>How party relay works:</strong> players take turns one at a time and pass the device after each timed turn. Everyone gets the same scope and the same amount of time. Highest unique count wins.</>
+                  : <><strong>How solo works:</strong> you get one timed run. Type as many different Pokémon from the scope as you can — every new name is +1, repeats and invalid names don’t score.</>}
+              </div>
               {config.playMode === 'pass' && (
                 <div className="mt-2">
                   <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={8} />
-                  <div className="field-help">Players take turns one at a time. Everyone gets the same scope and the same amount of time. Highest unique count wins.</div>
                 </div>
               )}
               <div className="mt-2">
                 <div className="field-label"><Timer size={13} /> Time per {config.playMode === 'pass' ? 'player' : 'sprint'}</div>
                 <Segmented
+                  full
+                  soft
                   value={config.duration}
                   onChange={(v) => patch({ duration: v })}
                   options={[{ value: 30, label: '30s' }, { value: 45, label: '45s' }, { value: 60, label: '60s' }, { value: 90, label: '90s' }, { value: 120, label: '120s' }]}
@@ -195,26 +252,40 @@ export default function SprintGamePage() {
             </section>
 
             <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">2</span><div><h3>Typing assistance</h3><p>Keep suggestions on to fly through tricky spellings, or turn them off for a hard-mode sprint.</p></div></div>
-              <ToggleRow
-                checked={config.allowSuggestions}
-                onChange={(v) => patch({ allowSuggestions: v })}
-                title="Typeahead spelling suggestions"
-                desc="Shows up to 8 matching names while typing. Click one to submit it instantly (or fill it in confident mode)."
-                icon={<Sparkles size={15} />}
-              />
-              <ToggleRow
-                checked={config.autoSubmit}
-                onChange={(v) => patch({ autoSubmit: v })}
-                title="Auto-catch exact spellings"
-                desc="ON: a correctly spelled name submits itself after a tiny pause. OFF: press Enter or click Catch for every name."
-                icon={<Zap size={15} />}
-              />
-            </section>
+              <button type="button" className="customize-toggle" onClick={() => setAdvancedOpen((o) => !o)} aria-expanded={advancedOpen}>
+                <span className="step-dot">3</span>
+                <span className="customize-toggle-text">
+                  <strong>Customize rules</strong>
+                  <small>{advancedOpen ? 'Hide typing suggestions and sprint scope' : 'Typing suggestions and Pokémon scope — click to open'}</small>
+                </span>
+                {advancedOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </button>
 
-            <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">3</span><div><h3>Sprint scope</h3><p>Only Pokémon in this pool count. Narrow it down for themed challenges like “Kanto only” or “Water types only”.</p></div></div>
-              <PoolSelector filter={config.filter} onChange={(filter) => patch({ filter })} games={core.games} resultCount={pool.length} />
+              {advancedOpen ? (
+                <div className="customize-body">
+                  <div className="config-title" style={{ marginBottom: 10 }}><div><h3 style={{ fontSize: 15 }}>Typing assistance</h3><p>Keep suggestions on to fly through tricky spellings, or turn them off for a hard-mode sprint.</p></div></div>
+                  <div className="alert alert-info" style={{ fontSize: 12.5 }}>
+                    <CornerDownLeft size={15} />
+                    <span><strong>Every name waits for Enter or Catch.</strong> Suggestions only fill the box — click one, then press Enter or click Catch it. Nothing submits while you type.</span>
+                  </div>
+                  <ToggleRow
+                    checked={config.allowSuggestions}
+                    onChange={(v) => patch({ allowSuggestions: v })}
+                    title="Typeahead spelling suggestions"
+                    desc="Shows matching names while typing. Suggestions only fill the box — they never submit for you."
+                    icon={<Sparkles size={15} />}
+                  />
+
+                  <div className="setup-divider" />
+
+                  <div className="config-title" style={{ marginBottom: 10 }}><div><h3 style={{ fontSize: 15 }}>Sprint scope</h3><p>Only Pokémon in this pool count. Narrow it down for themed challenges like “Kanto only” or “Water types only”.</p></div></div>
+                  <PoolSelector filter={config.filter} onChange={(filter) => patch({ filter })} games={core.games} resultCount={pool.length} />
+                </div>
+              ) : (
+                <div className="field-help" style={{ marginTop: 10 }}>
+                  Using {activePreset ? `“${activePreset.title}”` : 'custom rules'}: {config.duration}s per {config.playMode === 'pass' ? 'player' : 'sprint'}, spelling suggestions {config.allowSuggestions ? 'on' : 'off'}, scope {filterSummary(config.filter, core.games)} ({pool.length.toLocaleString()} Pokémon). Open this panel to change any of them.
+                </div>
+              )}
             </section>
           </div>
 
@@ -222,16 +293,24 @@ export default function SprintGamePage() {
             <div className="card card-pad start-card">
               <div className="start-preview">
                 <div className="start-wheel"><Keyboard size={46} /></div>
-                <div className="eyebrow" style={{ margin: 0 }}><Sparkles size={13} /> Fingers ready?</div>
+                <div className="eyebrow" style={{ margin: 0 }}><Sparkles size={13} /> {activePreset ? `${activePreset.title} style` : 'Custom style'}</div>
               </div>
-              <h3 className="start-title">Poké Sprint</h3>
+              <h3 className="start-title">{activePreset ? activePreset.title : 'Custom rules'}</h3>
+              <div className="how-it-plays">
+                <strong>Rules right now</strong>
+                <p>
+                  {config.playMode === 'solo'
+                    ? `One timed solo run: ${config.duration} seconds to name as many unique Pokémon from the scope as you can. Every name waits for Enter or Catch; repeats don’t score.`
+                    : `Party relay with ${playerCount} players. Each player gets one ${config.duration}-second turn with the same scope; highest unique count wins. Every name waits for Enter or Catch.`}
+                </p>
+              </div>
               <div className="summary-list">
                 <div><span>Pool</span><strong>{pool.length.toLocaleString()} possible answers</strong></div>
                 <div><span>Scope</span><strong>{filterSummary(config.filter, core.games)}</strong></div>
                 <div><span>Format</span><strong>{config.playMode === 'solo' ? 'Solo sprint' : `${playerCount} players · party relay`}</strong></div>
                 <div><span>Time</span><strong>{config.duration}s {config.playMode === 'pass' ? 'per player' : 'total'}</strong></div>
-                <div><span>Suggestions</span><strong>{config.allowSuggestions ? 'On' : 'Off'}</strong></div>
-                <div><span>Submission</span><strong>{config.autoSubmit ? 'Auto-catch exact names' : 'Enter / Catch to submit'}</strong></div>
+                <div><span>Suggestions</span><strong>{config.allowSuggestions ? 'On — fill only' : 'Off'}</strong></div>
+                <div><span>Submitting</span><strong>Enter or Catch button</strong></div>
               </div>
               {!pool.length ? (
                 <div className="alert alert-bad mt-2">No Pokémon match this scope — loosen a filter to sprint.</div>
@@ -321,14 +400,13 @@ export default function SprintGamePage() {
               onChange={(v) => { setInput(v); if (error) setError('') }}
               onSubmit={handleSubmit}
               allowSuggestions={config.allowSuggestions}
-              autoSubmit={config.autoSubmit}
               size="lg"
               placeholder="Type a Pokémon name and keep going…"
               inputRef={inputRef}
               autoFocus
               hintText={config.allowSuggestions
-                ? (config.autoSubmit ? 'Suggestions are on — pause on a correct name to auto-catch it, or click a suggestion to submit instantly.' : 'Pick a suggestion to fill it in, then press Enter or hit Catch. Every new name is +1.')
-                : (config.autoSubmit ? 'Suggestions are off. Spell each name correctly and it submits itself after a beat.' : 'Suggestions are off. Type a full name then press Enter or hit Catch.')}
+                ? 'Pick a suggestion to fill the box, then press Enter or click Catch. Every new name is +1.'
+                : 'Suggestions are off. Type a full name, then press Enter or click Catch.'}
             />
           </div>
           {error && <div className="alert alert-bad mt-2"><X size={15} /> {error}</div>}

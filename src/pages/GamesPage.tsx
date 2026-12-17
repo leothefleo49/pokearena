@@ -29,16 +29,16 @@ export default function GamesPage() {
   const cards: GameCardDef[] = [
     {
       to: '/play/whos-that?mode=color', eyebrow: 'Classic', title: 'Who’s That Pokémon?', badge: 'Most played',
-      desc: 'One clean, transparent Pokémon cut-out. No context, no background. Call its name in full color before the timer runs out — with optional spelling suggestions, hints and auto-catch.',
-      bullets: ['Full-color artwork, HOME 3D renders or pixel sprites', 'Typeahead spelling help + auto-catch or confident mode', 'Solo or local pass & play · custom hints & timers'],
-      tags: [{ label: 'Color', icon: <Eye size={12} /> }, { label: 'Solo / party', icon: <Users size={12} /> }, { label: 'Optional timer', icon: <Timer size={12} /> }],
+      desc: 'One clean, transparent Pokémon cut-out. No context, no background. Call its name in original full color — or switch to black or type-colored silhouettes — with optional spelling suggestions, hints and timers. Answers always wait for Enter or Catch it.',
+      bullets: ['Original artwork, pure-black silhouettes or type-colored silhouettes', 'Mixed rounds flip Original / Silhouette at random', 'Typeahead only fills the box · Enter or click Catch to submit'],
+      tags: [{ label: 'Original', icon: <Eye size={12} /> }, { label: 'Solo / party', icon: <Users size={12} /> }, { label: 'Optional timer', icon: <Timer size={12} /> }],
       icon: <Eye />, tone: '#38bdf8', artId: 352, artTypes: ['normal'],
     },
     {
-      to: '/play/whos-that?mode=silhouette', eyebrow: 'Shadow mode', title: 'Who’s That? Silhouette', badge: 'Pure black by default',
-      desc: 'The same game with every Pokémon reduced to its alpha mask. Pure black silhouettes by default — or turn on colored silhouettes to tint them with type colors. Never a background on the Pokémon.',
-      bullets: ['No baked-in backgrounds — only the Pokémon’s pixels', 'Colored silhouettes only when the toggle is enabled', 'Every one of the 1,347 forms can appear'],
-      tags: [{ label: 'Silhouette', icon: <EyeOff size={12} /> }, { label: 'No backgrounds', icon: <Check size={12} /> }, { label: 'Colored toggle', icon: <Sparkles size={12} /> }],
+      to: '/play/whos-that?mode=silhouette', eyebrow: 'Shadow mode', title: 'Who’s That? Silhouette', badge: 'Black or type-colored',
+      desc: 'The same game with every Pokémon reduced to its alpha mask. Pick pure black, or type colors that tint the silhouette with its primary type (dual types blend both type colors). Never a background on the Pokémon.',
+      bullets: ['No baked-in backgrounds — only the Pokémon’s pixels', 'One image-mode control: Original, Silhouette or Mixed rounds', 'Every one of the 1,347 forms can appear'],
+      tags: [{ label: 'Silhouette', icon: <EyeOff size={12} /> }, { label: 'No backgrounds', icon: <Check size={12} /> }, { label: 'Type-color option', icon: <Sparkles size={12} /> }],
       icon: <EyeOff />, tone: '#a78bfa', artId: 352, artTypes: ['normal'], silhouette: true, silhouetteColor: false,
     },
     {
@@ -79,7 +79,7 @@ export default function GamesPage() {
     {
       to: '/play/sprint', eyebrow: 'Typing challenge', title: 'Poké Sprint', badge: '30–120 seconds',
       desc: 'How many Pokémon can you name before the clock runs out? Narrow the scope — Kanto only, Water types only, starters only, one game only — and type as many unique names as you can. Suggestions keep you flying.',
-      bullets: ['30s, 45s, 60s, 90s or 120s sprints', 'Smart typeahead spelling help + auto-catch', 'Solo or party relay pass-and-play'],
+      bullets: ['30s, 45s, 60s, 90s or 120s sprints', 'Smart typeahead spelling help · Enter or Catch to submit', 'Solo or party relay pass-and-play'],
       tags: [{ label: 'Typing', icon: <Keyboard size={12} /> }, { label: 'Scoped pool', icon: <Target size={12} /> }, { label: 'Party relay', icon: <Users size={12} /> }],
       icon: <Keyboard />, tone: '#22d3ee', artId: 101, artTypes: ['electric'],
     },
@@ -92,7 +92,7 @@ export default function GamesPage() {
           <div className="eyebrow"><Gamepad2 size={13} /> Game night HQ</div>
           <h1 className="page-title">Games, Trivia &amp; Challenges</h1>
           <p className="page-sub">
-            Seven deep games plus trivia — every one built on the full Pokédex, playable solo or with friends in the room. Set timers, hint rules, answer styles, scopes and difficulty before each run.
+            Seven deep games plus trivia — every one built on the full Pokédex, playable solo or with friends in the room. Pick a quick play style and start, or open Custom rules for timers, hints, scopes and difficulty. Nothing auto-submits: press Enter or Catch it when ready.
           </p>
         </div>
         <div className="row wrap">
@@ -106,7 +106,7 @@ export default function GamesPage() {
         <div style={{ flex: 1, minWidth: 240 }}>
           <div className="eyebrow" style={{ marginBottom: 4 }}><span className="pill pill-live" style={{ padding: '2px 8px' }}><i /> ONLINE NOW</span></div>
           <h2>Play live with friends in a room</h2>
-          <p>Everyone lists the games they own. PokéArena finds what you all share, recommends Gameless mode if there’s no overlap, or Smart Splits 4+ players into balanced groups. Host controls the game, timers, categories and clues.</p>
+          <p>Create a room or join with a 6-character code. Everyone ticks the games they own, PokéArena finds what you share, and the host picks a ready-made preset — or Custom rules — while everyone sees the exact game plan live.</p>
         </div>
         <span className="btn btn-primary btn-lg">Open online rooms <ArrowRight /></span>
       </Link>
@@ -161,7 +161,7 @@ export default function GamesPage() {
         </div>
         <div className="games-info-item">
           <div className="game-card-icon" style={{ ['--game-tone' as string]: '#49e3ff' }}><Sparkles /></div>
-          <div><strong>Everything is customizable</strong><p>Themes and accent colors, timers on every game, hint categories, answer style, scopes by gen/type/game/form, local party sizes and more — all remembered between visits.</p></div>
+          <div><strong>Presets first, full customization underneath</strong><p>Themes and accent colors, timers on every game, hint categories, typing suggestions, scopes by gen/type/game/form, local party sizes and more — quick presets stay simple, Custom rules exposes every knob.</p></div>
         </div>
         <div className="games-info-item">
           <div className="game-card-icon" style={{ ['--game-tone' as string]: '#fbbf24' }}><Trophy /></div>

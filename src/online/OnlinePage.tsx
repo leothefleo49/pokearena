@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  ArrowRight, Check, Copy, Crown, Disc3, Eye, Gamepad2, Globe2, Link2, Loader2, LogIn, Plus, Radio, RefreshCw, Share2,
-  ShieldAlert, Sparkles, Users, Wifi, WifiOff, Zap,
+  ArrowRight, Check, Crown, Disc3, Eye, Gamepad2, Globe2, Link2, ListChecks, Loader2, LogIn, Plus, Radio, RefreshCw,
+  Settings2, ShieldAlert, Sparkles, Users, Wifi, Zap,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { useOnline } from './OnlineProvider'
@@ -15,7 +15,7 @@ export default function OnlinePage() {
   const { profile, updateProfile } = useApp()
   const api = useOnline()
   const [sp] = useSearchParams()
-  const inviteCode = (sp.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const inviteCode = (sp.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
   const [displayName, setDisplayName] = useState(profile.name || 'Trainer')
   const [avatar, setAvatar] = useState(() => normalizeAvatarId(profile.avatar))
   const [joinCode, setJoinCode] = useState(inviteCode)
@@ -41,7 +41,7 @@ export default function OnlinePage() {
   const handleJoin = (e?: React.FormEvent) => {
     e?.preventDefault()
     const code = joinCode.trim().toUpperCase()
-    if (code.length < 4) return
+    if (code.length !== 6) return
     const name = cleanName()
     updateProfile({ name, avatar })
     setStarting('join')
@@ -66,7 +66,7 @@ export default function OnlinePage() {
           {!api.hostLost ? (
             <>
               <p className="text-2" style={{ maxWidth: 460 }}>
-                {isHost ? 'Connecting to the live relay and publishing your room. This usually takes a second or two.' : 'Connecting to the live relay and knocking on the host’s door. Hold tight…'}
+                {isHost ? 'Connecting to the live relay and publishing your room. This usually takes a second or two.' : `Connecting to the live relay as ${cleanName()} and knocking on the host’s door. Hold tight…`}
               </p>
               <div className="row" style={{ justifyContent: 'center', margin: '8px 0' }}><Loader2 className="spin-icon" size={22} /></div>
               <span className={`pill ${api.status === 'connected' ? 'pill-accent' : ''}`}><Wifi size={12} /> {api.status === 'connected' ? 'Relay connected — waiting for the host to answer' : `Relay status: ${api.status}`}</span>
@@ -85,7 +85,7 @@ export default function OnlinePage() {
                 <>
                   <div className="alert alert-bad" style={{ textAlign: 'left' }}>
                     <ShieldAlert size={17} />
-                    <div><strong>No host answered for room {api.code}.</strong><div style={{ marginTop: 3 }}>Double-check the code with your friend, make sure they still have the lobby open, then try again.</div></div>
+                    <div><strong>No host answered for room {api.code}.</strong><div style={{ marginTop: 3 }}>Double-check the 6-character code with your friend, make sure they still have the lobby open, then try again.</div></div>
                   </div>
                   <div className="row wrap" style={{ justifyContent: 'center', marginTop: 12 }}>
                     <button className="btn btn-primary" onClick={() => { setStarting('join'); api.joinRoom(api.code, { name: cleanName(), avatar }) }}><RefreshCw /> Try again</button>
@@ -102,6 +102,7 @@ export default function OnlinePage() {
   }
 
   /* Landing */
+  const joinReady = joinCode.length === 6
   return (
     <div className="page online-page">
       <div className="online-hero">
@@ -109,11 +110,10 @@ export default function OnlinePage() {
           <div className="eyebrow"><span className="pill pill-live" style={{ padding: '2px 8px' }}><i /> LIVE ROOMS</span></div>
           <h1 className="page-title">Game night, wherever your friends are.</h1>
           <p className="page-sub">
-            Open a private room, share the code, and let PokéArena compare everyone’s game libraries automatically. If you all share a game, it builds the night around it.
-            If not, it recommends Gameless mode — or Smart Splits 4+ players into balanced groups that share games. No accounts, no downloads, no server to babysit.
+            Pick a trainer name, then open a room as host or join with a 6-character code. Inside, everyone ticks the games they own while the host picks a ready-made play style — or fine-tunes every rule — and presses Start.
           </p>
           <div className="row wrap" style={{ gap: 8, marginTop: 14 }}>
-            <span className="pill"><Crown /> Host-controlled setup</span>
+            <span className="pill"><Crown /> Host picks a preset or custom rules</span>
             <span className="pill"><Gamepad2 /> 23 games in the library match</span>
             <span className="pill"><Users /> Smart Split for 4+ players</span>
             <span className="pill"><Zap /> Focus Shield anti-cheat</span>
@@ -129,18 +129,24 @@ export default function OnlinePage() {
       </div>
 
       {api.error && <div className="alert alert-bad mb-3"><ShieldAlert size={16} /> {api.error}</div>}
-      {inviteCode && (
+      {inviteCode && inviteCode.length === 6 && (
         <div className="alert alert-info mb-3">
           <Link2 size={16} />
-          <div style={{ flex: 1 }}><strong>You’ve been invited to room <span className="mono">{inviteCode}</span>!</strong> Check your trainer name below, then hit Join room.</div>
+          <div style={{ flex: 1 }}><strong>Invite link detected — room <span className="mono">{inviteCode}</span> is filled in below.</strong> Check your trainer name, then click <b>Join room</b>.</div>
         </div>
       )}
 
       <div className="online-landing-grid">
         <div className="col" style={{ gap: 18 }}>
           <section className="card card-pad">
-            <div className="card-title" style={{ marginBottom: 10 }}><Sparkles /> Your trainer for this room</div>
-            <div className="row wrap" style={{ gap: 10 }}>
+            <div className="online-step-head">
+              <span className="step-dot">1</span>
+              <div>
+                <div className="card-title" style={{ marginBottom: 2 }}><Sparkles /> Pick your trainer</div>
+                <p className="card-sub">Shown to everyone in the room. No account or sign-up needed.</p>
+              </div>
+            </div>
+            <div className="row wrap" style={{ gap: 10, marginTop: 12 }}>
               <div className="avatar-picker">
                 {AVATARS.map((a) => (
                   <button key={a.id} type="button" title={a.label} className={`avatar-opt ${avatar === a.id ? 'active' : ''}`} onClick={() => setAvatar(a.id)} aria-label={`Choose avatar: ${a.label}`}>
@@ -150,62 +156,83 @@ export default function OnlinePage() {
               </div>
               <input className="input" style={{ flex: 1, minWidth: 180 }} value={displayName} maxLength={18} onChange={(e) => setDisplayName(e.target.value)} placeholder="Trainer name" aria-label="Trainer name" />
             </div>
-            <div className="field-help">This name and avatar are shown to everyone in the room. You can change them later in your profile.</div>
+            <div className="field-help">Pick any avatar and name your friends will see. You can change both later.</div>
           </section>
 
-          <div className="online-action-grid">
-            <section className="card card-pad online-action-card">
-              <div className="online-action-icon host"><Crown /></div>
-              <h2 className="card-title" style={{ fontSize: 20 }}>Host a room</h2>
-              <p className="card-sub">Create a private lobby, invite friends with a 6-letter code, pick the game and settings, and run the night. You can choose common-game mode, Gameless, or hand-pick the games; with 4+ players you can Smart Split into groups.</p>
-              <ul className="mini-list">
-                <li>Sets up the room instantly — no sign-up</li>
-                <li>Live lobby chat + shared game libraries</li>
-                <li>Wheel of Clues, Who’s That? and Trivia online</li>
-              </ul>
-              <button className="btn btn-primary btn-lg btn-block mt-3" onClick={handleCreate}>
-                {starting === 'create' ? <Loader2 className="spin-icon" /> : <Plus />} Create a room
-              </button>
-            </section>
+          <div>
+            <div className="online-step-head" style={{ marginBottom: 10 }}>
+              <span className="step-dot">2</span>
+              <div>
+                <div className="card-title" style={{ marginBottom: 2 }}>Host a room or join a friend</div>
+                <p className="card-sub">The host creates a code and controls the setup. Everyone else joins with the code.</p>
+              </div>
+            </div>
+            <div className="online-action-grid">
+              <section className="card card-pad online-action-card">
+                <div className="online-action-icon host"><Crown /></div>
+                <h2 className="card-title" style={{ fontSize: 20 }}>Host a room</h2>
+                <p className="card-sub">You get a private 6-character code to share. Once your friend joins, pick the game and press Start.</p>
+                <ul className="mini-list">
+                  <li>You choose the game, preset and rules</li>
+                  <li>Everyone ticks their games so PokéArena finds what you share</li>
+                  <li>Wheel of Clues, Who’s That? or Trivia Blitz</li>
+                </ul>
+                <button className="btn btn-primary btn-lg btn-block mt-3" onClick={handleCreate}>
+                  {starting === 'create' ? <Loader2 className="spin-icon" /> : <Plus />} Create a room &amp; get code
+                </button>
+              </section>
 
-            <section className="card card-pad online-action-card">
-              <div className="online-action-icon join"><LogIn /></div>
-              <h2 className="card-title" style={{ fontSize: 20 }}>Join with a code</h2>
-              <p className="card-sub">Got a 6-character room code? Enter it here (invite links fill it in for you). Tick the games you own once you’re in — the host’s lobby compares everyone automatically.</p>
-              <form onSubmit={handleJoin} style={{ marginTop: 14 }}>
-                <label className="field-label" htmlFor="join-code"><Link2 size={13} /> Room code</label>
-                <div className="row" style={{ gap: 8 }}>
-                  <input
-                    id="join-code"
-                    className="input input-lg mono"
-                    style={{ textTransform: 'uppercase', letterSpacing: '0.14em', fontWeight: 700, flex: 1 }}
-                    value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
-                    placeholder="ABC123"
-                    maxLength={8}
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                  <button type="submit" className="btn btn-primary btn-lg" disabled={joinCode.trim().length < 4}>
-                    {starting === 'join' ? <Loader2 className="spin-icon" /> : <ArrowRight />} Join
-                  </button>
+              <section className={`card card-pad online-action-card ${inviteCode ? 'invited' : ''}`}>
+                <div className="online-action-icon join"><LogIn /></div>
+                <h2 className="card-title" style={{ fontSize: 20 }}>Join a room</h2>
+                <p className="card-sub">Enter the host’s 6-character code — or open their invite link and it fills the code in for you.</p>
+                <form onSubmit={handleJoin} style={{ marginTop: 14 }}>
+                  <div className="row between" style={{ marginBottom: 6 }}>
+                    <label className="field-label" htmlFor="join-code" style={{ margin: 0 }}><Link2 size={13} /> Room code</label>
+                    <span className={`mono join-code-count ${joinReady ? 'ready' : ''}`}>{joinCode.length}/6</span>
+                  </div>
+                  <div className="row" style={{ gap: 8, alignItems: 'stretch' }}>
+                    <input
+                      id="join-code"
+                      className="input input-lg mono join-code-input"
+                      value={joinCode}
+                      onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                      placeholder="ABC123"
+                      maxLength={6}
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-describedby="join-code-help"
+                    />
+                    <button type="submit" className="btn btn-primary btn-lg join-room-btn" disabled={!joinReady || starting === 'join'}>
+                      {starting === 'join' ? <Loader2 className="spin-icon" /> : <ArrowRight />} Join room
+                    </button>
+                  </div>
+                </form>
+                <div className="field-help" id="join-code-help">
+                  {joinReady ? 'Code ready — click Join room.' : `Enter all 6 characters (${6 - joinCode.length} to go). Letters and numbers only.`}
                 </div>
-              </form>
-              <div className="field-help">Ask the host for their code or invite link. Rooms are live only while the host’s tab stays open.</div>
-            </section>
+              </section>
+            </div>
           </div>
+
+          <section className="card card-pad">
+            <div className="card-title" style={{ marginBottom: 10 }}><ListChecks /> What happens after you’re in</div>
+            <div className="online-steps">
+              <div><span>1</span><div><strong>Tick the games you own</strong><small>In the room, each player ticks their library on the left. PokéArena shows what everyone has in common (and falls back to Gameless if nothing matches).</small></div></div>
+              <div><span>2</span><div><strong>Host picks a play style — or Custom rules</strong><small>Quick presets set every rule at once. Custom rules unlocks every knob. Either way, everyone sees the exact same “Game plan” before starting.</small></div></div>
+              <div><span>3</span><div><strong>Host presses Start</strong><small>Everyone is pulled into the live game together. The reveal stays on screen until the host clicks Next round or Next question.</small></div></div>
+            </div>
+          </section>
         </div>
 
         <aside className="col" style={{ gap: 18 }}>
           <section className="card card-pad">
-            <div className="card-title" style={{ marginBottom: 12 }}><Users /> How a room runs</div>
+            <div className="card-title" style={{ marginBottom: 12 }}><Users /> Who does what</div>
             <div className="online-steps">
-              <div><span>1</span><div><strong>Everyone lists their games</strong><small>Each player ticks every game they own from Red / Blue through Champions.</small></div></div>
-              <div><span>2</span><div><strong>PokéArena finds the overlap</strong><small>See the games everyone shares. None in common? The room recommends <b>Gameless mode</b> so nobody sits out.</small></div></div>
-              <div><span>3</span><div><strong>4+ players can Smart Split</strong><small>The host can split the room into balanced groups; each group plays its own simultaneous session built from its shared games.</small></div></div>
-              <div><span>4</span><div><strong>Host picks — or overrides</strong><small>Host chooses the game, clue categories, timers, rounds and scope. Host-picked games and Gameless are always one click away.</small></div></div>
-              <div><span>5</span><div><strong>Play live, together</strong><small>Everyone gets the same clues, questions and reveals in real time while Focus Shield locks the encyclopedia in every tab.</small></div></div>
+              <div><span><Crown size={13} /></span><div><strong>Host</strong><small>Creates the room, picks the game and rules, starts the game and clicks Next round / Next question after each reveal.</small></div></div>
+              <div><span><Gamepad2 size={13} /></span><div><strong>Everyone</strong><small>Ticks their game library, chats, and plays live. In Wheel of Clues and Who’s That? everyone answers at the same time.</small></div></div>
+              <div><span><Settings2 size={13} /></span><div><strong>Rules stay visible</strong><small>The “Game plan” panel lists the exact rules and updates live whenever the host changes something.</small></div></div>
             </div>
           </section>
 
@@ -229,5 +256,3 @@ export default function OnlinePage() {
     </div>
   )
 }
-
-void [Copy, Share2, WifiOff]

@@ -9,13 +9,11 @@ export interface TypeaheadProps {
   pool: Pokemon[]
   value: string
   onChange: (v: string) => void
-  /** Called when a suggestion is clicked / accepted. */
+  /** Called when a suggestion is clicked / accepted. The suggestion only fills the input; it never submits. */
   onPick?: (p: Pokemon) => void
-  /** Called on explicit submit (Enter / confirm) or auto-submit. match is null if the text isn't a recognized name in the pool. */
-  onSubmit?: (match: Pokemon | null, raw: string, source: 'enter' | 'auto' | 'pick') => void
+  /** Called only on explicit submit (Enter with no highlighted suggestion, or the game's Catch button). match is null if the text isn't a recognized name in the pool. */
+  onSubmit?: (match: Pokemon | null, raw: string) => void
   allowSuggestions?: boolean
-  autoSubmit?: boolean
-  autoSubmitDelay?: number
   placeholder?: string
   size?: 'md' | 'lg' | 'sm'
   autoFocus?: boolean
@@ -30,20 +28,20 @@ export interface TypeaheadProps {
 }
 
 function Highlight({ text, query }: { text: string; query: string }) {
-  const q = query.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
+  const q = query.trim().toLowerCase()
   if (!q) return <>{text}</>
   const norm = text.toLowerCase()
   // Try to locate the plain query first
-  const i = norm.indexOf(query.trim().toLowerCase())
+  const i = norm.indexOf(q)
   if (i >= 0) {
-    return <>{text.slice(0, i)}<mark>{text.slice(i, i + query.trim().length)}</mark>{text.slice(i + query.trim().length)}</>
+    return <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>
   }
   return <>{text}</>
 }
 
 export function Typeahead({
-  pool, value, onChange, onPick, onSubmit, allowSuggestions = true, autoSubmit = false,
-  autoSubmitDelay = 850, placeholder = 'Start typing a Pokémon name…', size = 'md', autoFocus = false,
+  pool, value, onChange, onPick, onSubmit, allowSuggestions = true,
+  placeholder = 'Start typing a Pokémon name…', size = 'md', autoFocus = false,
   disabled = false, inputRef, hintText, ariaLabel, id, emptyText, className = '',
 }: TypeaheadProps) {
   const [open, setOpen] = useState(false)
@@ -54,14 +52,12 @@ export function Typeahead({
   onSubmitRef.current = onSubmit
   const onPickRef = useRef(onPick)
   onPickRef.current = onPick
-  const lastAutoRef = useRef('')
 
   const suggestions: Suggestion[] = useMemo(() => {
     if (!allowSuggestions || !value.trim()) return []
     return suggestPokemon(pool, value, 8)
   }, [pool, value, allowSuggestions])
 
-  const exactMatch = useMemo(() => findPokemon(pool, value), [pool, value])
   const showMenu = open && allowSuggestions && !disabled && value.trim().length > 0
 
   useEffect(() => {
@@ -77,60 +73,53 @@ export function Typeahead({
     return () => document.removeEventListener('mousedown', onDocDown)
   }, [open])
 
-  // Auto-catch: when the typed text exactly spells a Pokémon in the pool, submit after a short pause.
-  useEffect(() => {
-    if (!autoSubmit || disabled || !exactMatch) return
-    if (lastAutoRef.current === value) return
-    const t = window.setTimeout(() => {
-      if (lastAutoRef.current === value) return
-      lastAutoRef.current = value
-      onSubmitRef.current?.(exactMatch, value, 'auto')
-    }, autoSubmitDelay)
-    return () => window.clearTimeout(t)
-  }, [autoSubmit, disabled, exactMatch, value, autoSubmitDelay])
-
-  const choose = (p: Pokemon, submitOverride?: boolean) => {
+  /** Fill the input with a suggestion. Never submits — the player still presses Enter or clicks Catch. */
+  const choose = (p: Pokemon) => {
     onChange(p.display)
+    onPickRef.current?.(p)
     setOpen(false)
     setActive(-1)
-    onPickRef.current?.(p)
-    const shouldSubmit = submitOverride ?? autoSubmit
-    if (shouldSubmit) {
-      lastAutoRef.current = p.display
-      onSubmitRef.current?.(p, p.display, 'pick')
-    } else {
-      internalRef.current?.focus()
-    }
+    window.setTimeout(() => {
+      const el = internalRef.current
+      if (!el) return
+      el.focus()
+      const end = el.value.length
+      try { el.setSelectionRange(end, end) } catch { /* ignore */ }
+    }, 0)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Never treat IME composition confirmation as a submit.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'ArrowDown') {
       if (suggestions.length) {
         e.preventDefault()
         setOpen(true)
-        setActive((a) => (a + 1) % suggestions.length)
+        setActive((a) => (a < 0 ? 0 : (a + 1) % suggestions.length))
       }
     } else if (e.key === 'ArrowUp') {
       if (suggestions.length) {
         e.preventDefault()
+        setOpen(true)
         setActive((a) => (a <= 0 ? suggestions.length - 1 : a - 1))
       }
     } else if (e.key === 'Enter') {
       e.preventDefault()
       if (showMenu && active >= 0 && suggestions[active]) {
-        choose(suggestions[active].pokemon, true)
+        // First Enter picks the highlighted suggestion and fills the input; a second Enter submits it.
+        choose(suggestions[active].pokemon)
       } else {
         const match = findPokemon(pool, value)
-        if (match) lastAutoRef.current = value
         setOpen(false)
-        onSubmitRef.current?.(match, value, 'enter')
+        setActive(-1)
+        onSubmitRef.current?.(match, value)
       }
     } else if (e.key === 'Escape') {
       setOpen(false)
       setActive(-1)
     } else if (e.key === 'Tab' && showMenu && active >= 0 && suggestions[active]) {
       e.preventDefault()
-      choose(suggestions[active].pokemon, false)
+      choose(suggestions[active].pokemon)
     }
   }
 
@@ -151,13 +140,14 @@ export function Typeahead({
           className={inputClass}
           value={value}
           onChange={(e) => { onChange(e.target.value); setOpen(true) }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => setOpen(value.trim().length > 0)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled}
           autoFocus={autoFocus}
           autoComplete="off"
           autoCorrect="off"
+          autoCapitalize="off"
           spellCheck={false}
           aria-label={ariaLabel || placeholder}
           role="combobox"
@@ -165,9 +155,8 @@ export function Typeahead({
           aria-autocomplete="list"
         />
         <div className="ta-right">
-          {autoSubmit && exactMatch && !disabled && value.trim() && <span className="ta-spinner" aria-label="Auto-catching" />}
           {value && !disabled && (
-            <button type="button" className="ta-clear" aria-label="Clear" onClick={() => { onChange(''); setOpen(true); internalRef.current?.focus() }}>
+            <button type="button" className="ta-clear" aria-label="Clear" onClick={() => { onChange(''); setOpen(false); setActive(-1); internalRef.current?.focus() }}>
               <X />
             </button>
           )}
@@ -186,19 +175,18 @@ export function Typeahead({
                   role="option"
                   aria-selected={i === active}
                   className={`ta-item ${i === active ? 'active' : ''}`}
-                  onMouseEnter={() => setActive(i)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => choose(s.pokemon)}
                 >
                   <span className="ta-item-mark"><Sparkles /></span>
                   <span className="ta-item-main">
                     <span className="ta-item-name">
-                      <Highlight text={s.pokemon.display} query={value} />
-                      {s.exact && <span className="pill pill-accent" style={{ padding: '1px 6px', fontSize: 9.5 }}>EXACT</span>}
+                      <span className="ta-item-name-text"><Highlight text={s.pokemon.display} query={value} /></span>
+                      {s.exact && <span className="pill pill-accent ta-exact">EXACT</span>}
                     </span>
                     <span className="ta-item-sub">
                       Gen {genRoman(s.pokemon.gen)} · {padDex(s.pokemon.speciesId)}
-                      {!s.pokemon.isDefault && <span> · {s.pokemon.display !== s.pokemon.name ? 'Form' : 'Form'}</span>}
+                      {!s.pokemon.isDefault && <span> · Form</span>}
                     </span>
                   </span>
                   <TypeDots types={s.pokemon.types} />
@@ -210,9 +198,7 @@ export function Typeahead({
           )}
           <div className="ta-foot">
             <CornerDownLeft size={12} />
-            {hintText ?? (autoSubmit
-              ? 'Auto-catch is ON — an exact name submits itself after a beat. Click a suggestion to catch instantly.'
-              : 'Confident mode — pick a suggestion or press Enter to lock in your answer.')}
+            <span>Pick a suggestion to fill the box. Nothing submits until you press <b>Enter</b> or click the answer button.</span>
           </div>
         </div>
       )}

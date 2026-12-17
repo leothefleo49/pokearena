@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
-  ArrowRight, Check, Eye, EyeOff, Gamepad2, Lightbulb, Play, RotateCcw, Settings2, SkipForward, Sparkles, Star, Target, Timer, Trophy, Users, Volume2, X, Zap,
+  ArrowRight, Check, ChevronDown, ChevronUp, Eye, EyeOff, Gamepad2, Lightbulb, Play, RotateCcw, Settings2, Shuffle, Sparkles, Star, Target, Timer, Trophy, Users, Volume2, X, Zap,
 } from 'lucide-react'
 import type { Pokemon, PoolFilter } from '../data/types'
 import { useData } from '../data/DataContext'
@@ -14,6 +14,8 @@ import { Typeahead } from '../components/Typeahead'
 import { PoolSelector, DEFAULT_POOL_FILTER, filterSummary } from '../components/PoolSelector'
 import { PlayerEditor } from '../components/PlayerEditor'
 import { Segmented, ToggleRow } from '../components/Toggle'
+import { ImageModePicker } from '../components/ImageModePicker'
+import { PresetPicker } from '../components/SetupPresets'
 import { ClueIcon } from '../components/ClueIcon'
 import { genLabel } from './shared'
 import { findPokemon, genRoman, latestFlavor, randomOf, type ImageStyle } from '../lib/pokemon'
@@ -27,7 +29,8 @@ interface WhosConfig {
   playMode: 'solo' | 'pass'
   players: string[]
   mode: WhosMode
-  silhouetteColor: boolean
+  /** true = type-colored silhouettes (dual types blend both type colors), false = pure black */
+  silhouetteTint: boolean
   imageStyle: ImageStyle
   rounds: number
   timer: boolean
@@ -35,7 +38,6 @@ interface WhosConfig {
   hintsEnabled: boolean
   hintCats: HintId[]
   allowSuggestions: boolean
-  autoSubmit: boolean
   filter: PoolFilter
 }
 
@@ -47,6 +49,62 @@ const HINT_OPTIONS: { id: HintId; label: string; icon: string; desc: string }[] 
   { id: 'stats', label: 'Stat clue', icon: 'TrendingUp', desc: 'Reveals its base stat total and highest stat.' },
   { id: 'cry', label: 'Cry', icon: 'Volume2', desc: 'Plays its cry — no visual.' },
 ]
+
+interface WhosPresetDef {
+  id: string
+  title: string
+  desc: string
+  icon: React.ReactNode
+  apply: Partial<WhosConfig>
+}
+
+const PRESET_HINTS: HintId[] = ['type', 'generation', 'letter']
+
+const WHOS_PRESETS: WhosPresetDef[] = [
+  {
+    id: 'classic',
+    title: 'Classic',
+    desc: 'Solo · Original artwork · 10 rounds · 20s timer · 3 hints',
+    icon: <Eye size={17} />,
+    apply: { playMode: 'solo', mode: 'color', silhouetteTint: false, imageStyle: 'art', rounds: 10, timer: true, timeLimit: 20, hintsEnabled: true, hintCats: PRESET_HINTS, allowSuggestions: true },
+  },
+  {
+    id: 'silhouette',
+    title: 'Silhouette',
+    desc: 'Solo · Pure-black silhouettes · 10 rounds · 20s timer',
+    icon: <EyeOff size={17} />,
+    apply: { playMode: 'solo', mode: 'silhouette', silhouetteTint: false, imageStyle: 'art', rounds: 10, timer: true, timeLimit: 20, hintsEnabled: true, hintCats: PRESET_HINTS, allowSuggestions: true },
+  },
+  {
+    id: 'party',
+    title: 'Party pass & play',
+    desc: '2–8 players take turns · mixed Original + type-colored silhouettes · 5 rounds each · no timer',
+    icon: <Users size={17} />,
+    apply: { playMode: 'pass', mode: 'mixed', silhouetteTint: true, imageStyle: 'art', rounds: 5, timer: false, timeLimit: 20, hintsEnabled: true, hintCats: PRESET_HINTS, allowSuggestions: true },
+  },
+  {
+    id: 'relaxed',
+    title: 'Relaxed',
+    desc: 'Solo · Original artwork · no timer · all 6 hints · 10 rounds',
+    icon: <Sparkles size={17} />,
+    apply: { playMode: 'solo', mode: 'color', silhouetteTint: false, imageStyle: 'art', rounds: 10, timer: false, timeLimit: 20, hintsEnabled: true, hintCats: HINT_OPTIONS.map((h) => h.id), allowSuggestions: true },
+  },
+]
+
+function configMatchesPreset(config: WhosConfig, apply: Partial<WhosConfig>): boolean {
+  return (Object.keys(apply) as (keyof WhosConfig)[]).every((key) => {
+    const a = config[key]
+    const b = apply[key]
+    if (Array.isArray(a) && Array.isArray(b)) return [...a].sort().join(',') === [...b].sort().join(',')
+    return a === b
+  })
+}
+
+function stageLabel(mode: WhosMode, tint: boolean): string {
+  if (mode === 'color') return 'Original artwork'
+  if (mode === 'silhouette') return tint ? 'Type-colored silhouettes' : 'Pure-black silhouettes'
+  return tint ? 'Mixed rounds · type-colored silhouettes' : 'Mixed rounds · pure-black silhouettes'
+}
 
 interface Question {
   pokemon: Pokemon
@@ -90,7 +148,7 @@ export default function WhosThatPage() {
     playMode: 'solo',
     players: ['Player 1', 'Player 2'],
     mode: queryMode === 'silhouette' ? 'silhouette' : 'color',
-    silhouetteColor: settings.silhouetteColor,
+    silhouetteTint: false,
     imageStyle: settings.imageStyle,
     rounds: 10,
     timer: settings.defaultTimer,
@@ -98,11 +156,17 @@ export default function WhosThatPage() {
     hintsEnabled: true,
     hintCats: ['type', 'generation', 'letter'],
     allowSuggestions: settings.typeahead,
-    autoSubmit: settings.answerMode === 'auto',
     filter: { ...DEFAULT_POOL_FILTER },
   }
-  const [config, setConfig] = useLocalState<WhosConfig>('pokearena.whos.config.v2', defaultConfig)
+  const [config, setConfig] = useLocalState<WhosConfig>('pokearena.whos.config.v3', defaultConfig)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const patch = (p: Partial<WhosConfig>) => setConfig((c) => ({ ...c, ...p }))
+  const activePreset = WHOS_PRESETS.find((p) => configMatchesPreset(config, p.apply)) || null
+  const applyPreset = (id: string) => {
+    const preset = WHOS_PRESETS.find((p) => p.id === id)
+    if (!preset) return
+    setConfig((c) => ({ ...c, ...preset.apply }))
+  }
 
   // A link that explicitly asks for ?mode=silhouette should apply even when a saved config exists.
   useEffect(() => {
@@ -268,6 +332,7 @@ export default function WhosThatPage() {
   /* ----------------------------- Setup ----------------------------- */
   if (phase === 'setup') {
     const enabledHints = config.hintsEnabled ? config.hintCats.length : 0
+    const stage = stageLabel(config.mode, config.silhouetteTint)
     return (
       <div className="page game-config">
         <div className="page-head">
@@ -275,13 +340,14 @@ export default function WhosThatPage() {
             <div className="eyebrow"><Eye size={13} /> Classic game show</div>
             <h1 className="page-title">Who’s That Pokémon?</h1>
             <p className="page-sub">
-              One transparent Pokémon, zero context. Call its name before the clock runs out — in living colour or as a pure silhouette.
-              Typeahead suggestions can help with tricky spellings, or switch to confident mode and lock answers in yourself.
+              One transparent Pokémon, zero context. Start from a ready-made play style, then tweak the image mode or open the full rules any time.
+              Nothing submits while you type — press Enter or click Catch it when you are ready.
             </p>
           </div>
           <div className="row wrap">
-            <span className="pill"><Eye /> Color</span>
+            <span className="pill"><Eye /> Original</span>
             <span className="pill"><EyeOff /> Silhouette</span>
+            <span className="pill"><Shuffle /> Mixed rounds</span>
             <span className="pill"><Users /> Pass &amp; play</span>
           </div>
         </div>
@@ -289,20 +355,34 @@ export default function WhosThatPage() {
         <div className="config-layout">
           <div className="col" style={{ gap: 18 }}>
             <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">1</span><div><h3>How are you playing?</h3><p>Solo run or hot-seat party with friends on this device.</p></div></div>
-              <div className="row wrap" style={{ gap: 14 }}>
-                <Segmented
-                  value={config.playMode}
-                  onChange={(v) => patch({ playMode: v })}
-                  options={[
-                    { value: 'solo', label: 'Solo run', icon: <Target size={14} /> },
-                    { value: 'pass', label: 'Pass & play', icon: <Users size={14} /> },
-                  ]}
-                />
+              <div className="config-title"><span className="step-dot">1</span><div><h3>Pick a play style</h3><p>Prebuilt modes set every rule at once — the full list is always under “Rules right now” on the right.</p></div></div>
+              <PresetPicker
+                presets={WHOS_PRESETS}
+                activeId={activePreset?.id ?? null}
+                onPick={applyPreset}
+                ariaLabel="Who’s That Pokémon play styles"
+                customNote="Custom rules — you’ve changed something from a preset. Pick a preset card to reset, or keep tweaking below."
+              />
+            </section>
+
+            <section className="card card-pad config-section">
+              <div className="config-title"><span className="step-dot">2</span><div><h3>Format, image mode &amp; artwork</h3><p>Always editable — presets never lock these controls, and switching format explains exactly who answers each question.</p></div></div>
+
+              <div className="field-label"><Users size={13} /> Play format</div>
+              <Segmented
+                full
+                value={config.playMode}
+                onChange={(v) => patch({ playMode: v })}
+                options={[
+                  { value: 'solo', label: 'Solo run', icon: <Target size={14} /> },
+                  { value: 'pass', label: 'Pass & play', icon: <Users size={14} /> },
+                ]}
+              />
+              <div className="format-explain">
                 {config.playMode === 'solo' ? (
-                  <span className="muted" style={{ fontSize: 13 }}>Chase a personal best — your streak and accuracy are saved.</span>
+                  <><strong>How solo works:</strong> you answer every question. One guess per Pokémon — press Enter or Catch it to lock it in. A fresh Pokémon appears after each reveal.</>
                 ) : (
-                  <span className="muted" style={{ fontSize: 13 }}>Players take turns; highest score after all rounds wins.</span>
+                  <><strong>How pass &amp; play works:</strong> players take turns in order, one question per turn, rotating until everyone has answered {config.rounds} question{config.rounds === 1 ? '' : 's'}. One guess per question, then the reveal, then the next player.</>
                 )}
               </div>
               {config.playMode === 'pass' && (
@@ -310,143 +390,127 @@ export default function WhosThatPage() {
                   <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={8} />
                 </div>
               )}
-            </section>
 
-            <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">2</span><div><h3>Stage &amp; presentation</h3><p>Images are always clean, transparent cut-outs — never a baked-in background.</p></div></div>
-              <div className="config-grid-2">
-                <div>
-                  <div className="field-label"><Eye size={13} /> Image mode</div>
-                  <Segmented
-                    full
-                    value={config.mode}
-                    onChange={(v) => patch({ mode: v })}
-                    options={[
-                      { value: 'color', label: 'Full color', icon: <Eye size={14} /> },
-                      { value: 'silhouette', label: 'Silhouette', icon: <EyeOff size={14} /> },
-                      { value: 'mixed', label: 'Mixed', icon: <Sparkles size={14} /> },
-                    ]}
-                  />
-                  <div className="field-help">Silhouette turns only the Pokémon’s pixels into a mask. Mixed flips a coin each round.</div>
-                </div>
-                <div>
-                  <div className="field-label"><Sparkles size={13} /> Artwork style</div>
-                  <Segmented
-                    full
-                    soft
-                    value={config.imageStyle}
-                    onChange={(v) => setImageStyle(v)}
-                    options={[
-                      { value: 'art', label: 'Official art' },
-                      { value: 'home', label: 'HOME 3D' },
-                      { value: 'pixel', label: 'Pixel' },
-                    ]}
-                  />
-                  <div className="field-help">All styles are transparent PNGs served by the PokéAPI sprite archive.</div>
-                </div>
-              </div>
-              <div className="mt-2">
-                <ToggleRow
-                  checked={config.silhouetteColor}
-                  onChange={(v) => { patch({ silhouetteColor: v }); updateSettings({ silhouetteColor: v }) }}
-                  title="Colored silhouettes"
-                  desc="When OFF, silhouettes are solid black. When ON, each silhouette takes on its type colours in silhouette rounds."
-                  icon={<Sparkles size={15} />}
-                  disabled={config.mode === 'color'}
-                />
-              </div>
-            </section>
+              <div className="setup-divider" />
 
-            <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">3</span><div><h3>Answers, rounds &amp; timers</h3><p>Make it a relaxed spelling bee or a lightning-fast buzzer round.</p></div></div>
-              <div className="config-grid-2">
-                <div>
-                  <div className="field-label"><Zap size={13} /> Answer style</div>
-                  <Segmented
-                    full
-                    value={config.autoSubmit ? 'auto' : 'confident'}
-                    onChange={(v) => { patch({ autoSubmit: v === 'auto' }); updateSettings({ answerMode: v === 'auto' ? 'auto' : 'confident' }) }}
-                    options={[
-                      { value: 'auto', label: 'Auto-catch (default)' },
-                      { value: 'confident', label: 'Confident' },
-                    ]}
-                  />
-                  <div className="field-help">
-                    {config.autoSubmit
-                      ? 'Finish spelling the name correctly and it catches itself after a beat — or click a suggestion.'
-                      : 'Nothing is submitted until you press Enter or hit Catch. Great for second-guessing.'}
-                  </div>
-                </div>
-                <div>
-                  <div className="field-label"><Gamepad2 size={13} /> Rounds {config.playMode === 'pass' ? 'per player' : ''}</div>
-                  <Segmented
-                    full
-                    soft
-                    value={config.rounds}
-                    onChange={(v) => patch({ rounds: v })}
-                    options={[{ value: 5, label: '5' }, { value: 10, label: '10' }, { value: 15, label: '15' }, { value: 20, label: '20' }]}
-                  />
-                  <div className="field-help">{totalQuestions} total questions{config.playMode === 'pass' ? ` across ${playerCount} players` : ''}.</div>
-                </div>
-              </div>
-              <div className="mt-2">
-                <ToggleRow
-                  checked={config.allowSuggestions}
-                  onChange={(v) => { patch({ allowSuggestions: v }); updateSettings({ typeahead: v }) }}
-                  title="Typeahead spelling suggestions"
-                  desc="Shows up to 8 name suggestions while typing. Turn off for a pure memory test."
-                  icon={<Lightbulb size={15} />}
-                />
-                <ToggleRow
-                  checked={config.timer}
-                  onChange={(v) => patch({ timer: v })}
-                  title="Round timer"
-                  desc="Optional countdown for every question. Runs out and the answer is revealed."
-                  icon={<Timer size={15} />}
-                />
-                {config.timer && (
-                  <div className="inline-range-row">
-                    <span className="field-label" style={{ margin: 0 }}>Seconds per round</span>
-                    <input type="range" min={5} max={60} step={5} value={config.timeLimit} onChange={(e) => patch({ timeLimit: Number(e.target.value) })} className="range" />
-                    <span className="pill pill-accent mono">{config.timeLimit}s</span>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">4</span><div><h3>Hints</h3><p>Choose exactly which hints are available in a round — or remove them all.</p></div></div>
-              <ToggleRow
-                checked={config.hintsEnabled}
-                onChange={(v) => patch({ hintsEnabled: v })}
-                title="Allow hint button"
-                desc="Each hint costs 20 potential points. You can reveal each enabled hint once per round."
-                icon={<Lightbulb size={15} />}
+              <div className="field-label"><Eye size={13} /> Image mode</div>
+              <ImageModePicker
+                mode={config.mode}
+                tint={config.silhouetteTint}
+                onModeChange={(mode) => patch({ mode })}
+                onTintChange={(silhouetteTint) => patch({ silhouetteTint })}
               />
-              {config.hintsEnabled && (
-                <div className="hint-pick-grid mt-1">
-                  {HINT_OPTIONS.map((h) => {
-                    const on = config.hintCats.includes(h.id)
-                    return (
-                      <button
-                        key={h.id}
-                        type="button"
-                        className={`hint-pick ${on ? 'active' : ''}`}
-                        onClick={() => patch({ hintCats: on ? config.hintCats.filter((x) => x !== h.id) : [...config.hintCats, h.id] })}
-                      >
-                        <span className="hint-pick-icon"><ClueIcon name={h.icon} /></span>
-                        <span style={{ flex: 1, minWidth: 0 }}><strong>{h.label}</strong><small>{h.desc}</small></span>
-                        {on && <Check size={15} />}
-                      </button>
-                    )
-                  })}
+
+              <div className="mt-2">
+                <div className="field-label"><Sparkles size={13} /> Artwork style</div>
+                <Segmented
+                  full
+                  soft
+                  value={config.imageStyle}
+                  onChange={(v) => setImageStyle(v)}
+                  options={[
+                    { value: 'art', label: 'Official art' },
+                    { value: 'home', label: 'HOME 3D' },
+                    { value: 'pixel', label: 'Pixel' },
+                  ]}
+                />
+                <div className="field-help">All styles are transparent PNG cut-outs from the PokéAPI sprite archive — no backgrounds, ever.</div>
+              </div>
+            </section>
+
+            <section className="card card-pad config-section">
+              <button type="button" className="customize-toggle" onClick={() => setAdvancedOpen((o) => !o)} aria-expanded={advancedOpen}>
+                <span className="step-dot">3</span>
+                <span className="customize-toggle-text">
+                  <strong>Customize rules</strong>
+                  <small>{advancedOpen ? 'Hide rounds, timers, hints, suggestions and Pokémon pool' : 'Rounds, timer, hints, suggestions and Pokémon pool — click to open'}</small>
+                </span>
+                {advancedOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </button>
+
+              {advancedOpen ? (
+                <div className="customize-body">
+                  <div className="config-grid-2">
+                    <div>
+                      <div className="field-label"><Gamepad2 size={13} /> Rounds {config.playMode === 'pass' ? 'per player' : ''}</div>
+                      <Segmented
+                        full
+                        soft
+                        value={config.rounds}
+                        onChange={(v) => patch({ rounds: v })}
+                        options={[{ value: 5, label: '5' }, { value: 10, label: '10' }, { value: 15, label: '15' }, { value: 20, label: '20' }]}
+                      />
+                      <div className="field-help">{totalQuestions} total question{totalQuestions === 1 ? '' : 's'}{config.playMode === 'pass' ? ` across ${playerCount} players` : ''}.</div>
+                    </div>
+                    <div>
+                      <div className="field-label"><Timer size={13} /> Round timer</div>
+                      <ToggleRow
+                        checked={config.timer}
+                        onChange={(v) => patch({ timer: v })}
+                        title={config.timer ? `On · ${config.timeLimit}s per question` : 'Off · relaxed'}
+                        desc="When it runs out, the answer is revealed automatically."
+                        icon={<Timer size={15} />}
+                      />
+                      {config.timer && (
+                        <div className="inline-range-row">
+                          <span className="field-label" style={{ margin: 0 }}>Seconds</span>
+                          <input type="range" min={5} max={60} step={5} value={config.timeLimit} onChange={(e) => patch({ timeLimit: Number(e.target.value) })} className="range" />
+                          <span className="pill pill-accent mono">{config.timeLimit}s</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-2">
+                    <ToggleRow
+                      checked={config.allowSuggestions}
+                      onChange={(v) => { patch({ allowSuggestions: v }); updateSettings({ typeahead: v }) }}
+                      title="Typeahead spelling suggestions"
+                      desc="Shows matching names while typing. Suggestions only fill the box — press Enter or Catch it to submit."
+                      icon={<Lightbulb size={15} />}
+                    />
+                  </div>
+
+                  <div className="setup-divider" />
+
+                  <div className="config-title" style={{ marginBottom: 10 }}><div><h3 style={{ fontSize: 15 }}>Hints</h3><p>Each hint costs 20 potential points. Reveal each enabled hint once per question.</p></div></div>
+                  <ToggleRow
+                    checked={config.hintsEnabled}
+                    onChange={(v) => patch({ hintsEnabled: v })}
+                    title="Allow hint button"
+                    desc={config.hintsEnabled && config.hintCats.length === 0 ? 'Pick at least one hint type below, or turn hints off.' : 'Choose exactly which hints are available in a round — or remove them all.'}
+                    icon={<Lightbulb size={15} />}
+                  />
+                  {config.hintsEnabled && (
+                    <div className="hint-pick-grid mt-1">
+                      {HINT_OPTIONS.map((h) => {
+                        const on = config.hintCats.includes(h.id)
+                        return (
+                          <button
+                            key={h.id}
+                            type="button"
+                            className={`hint-pick ${on ? 'active' : ''}`}
+                            onClick={() => patch({ hintCats: on ? config.hintCats.filter((x) => x !== h.id) : [...config.hintCats, h.id] })}
+                          >
+                            <span className="hint-pick-icon"><ClueIcon name={h.icon} /></span>
+                            <span style={{ flex: 1, minWidth: 0 }}><strong>{h.label}</strong><small>{h.desc}</small></span>
+                            {on && <Check size={15} />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  <div className="setup-divider" />
+
+                  <div className="config-title" style={{ marginBottom: 10 }}><div><h3 style={{ fontSize: 15 }}>Who’s in the pool?</h3><p>Stack generations, types, games, forms and special groups however you like.</p></div></div>
+                  <PoolSelector filter={config.filter} onChange={(filter) => patch({ filter })} games={core.games} resultCount={pool.length} />
+                </div>
+              ) : (
+                <div className="field-help" style={{ marginTop: 10 }}>
+                  Using {activePreset ? `“${activePreset.title}”` : 'custom rules'}: {totalQuestions} question{totalQuestions === 1 ? '' : 's'}, {config.timer ? `${config.timeLimit}s timer` : 'no timer'}, {enabledHints ? `${enabledHints} hint${enabledHints === 1 ? '' : 's'}` : 'no hints'}, suggestions {config.allowSuggestions ? 'on' : 'off'}. Open this panel to change any of them, or fine-tune the Pokémon pool ({pool.length.toLocaleString()} in scope).
                 </div>
               )}
-            </section>
-
-            <section className="card card-pad config-section">
-              <div className="config-title"><span className="step-dot">5</span><div><h3>Who’s in the pool?</h3><p>Stack generations, types, games, forms and special groups however you like.</p></div></div>
-              <PoolSelector filter={config.filter} onChange={(filter) => patch({ filter })} games={core.games} resultCount={pool.length} />
             </section>
           </div>
 
@@ -454,18 +518,26 @@ export default function WhosThatPage() {
             <div className="card card-pad start-card">
               <div className="start-preview">
                 <div className="start-mystery">?</div>
-                <div className="eyebrow" style={{ margin: 0 }}><Sparkles size={13} /> Ready when you are</div>
+                <div className="eyebrow" style={{ margin: 0 }}><Sparkles size={13} /> {activePreset ? `${activePreset.title} style` : 'Custom style'}</div>
               </div>
-              <h3 className="start-title">{config.mode === 'color' ? 'Who’s that Pokémon?' : config.mode === 'silhouette' ? 'Shadow round' : 'Mixed stage'}</h3>
+              <h3 className="start-title">{activePreset ? activePreset.title : 'Custom rules'}</h3>
+              <div className="how-it-plays">
+                <strong>Rules right now</strong>
+                <p>
+                  {config.playMode === 'solo'
+                    ? 'You answer every question. One guess per Pokémon; nothing submits until you press Enter or click Catch it.'
+                    : `${playerCount} players alternate turns, one question each in rotation. One guess per question; nothing submits until Enter or Catch it. Highest total score wins.`}
+                </p>
+              </div>
               <div className="summary-list">
-                <div><span>Pool</span><strong>{pool.length.toLocaleString()} Pokémon</strong></div>
-                <div><span>Scope</span><strong>{filterSummary(config.filter, core.games)}</strong></div>
+                <div><span>Pool</span><strong>{pool.length.toLocaleString()} Pokémon · {filterSummary(config.filter, core.games)}</strong></div>
                 <div><span>Format</span><strong>{config.playMode === 'solo' ? 'Solo run' : `${playerCount} players · pass & play`}</strong></div>
                 <div><span>Questions</span><strong>{totalQuestions} ({config.rounds} {config.playMode === 'pass' ? 'each' : 'rounds'})</strong></div>
-                <div><span>Timer</span><strong>{config.timer ? `${config.timeLimit}s per round` : 'Off (relaxed)'}</strong></div>
-                <div><span>Answer style</span><strong>{config.autoSubmit ? 'Auto-catch on exact name' : 'Confident — Enter / Catch'}</strong></div>
+                <div><span>Stage</span><strong>{stage} · {config.imageStyle === 'art' ? 'Official art' : config.imageStyle === 'home' ? 'HOME 3D' : 'Pixel sprites'}</strong></div>
+                <div><span>Timer</span><strong>{config.timer ? `${config.timeLimit}s per question` : 'Off (relaxed)'}</strong></div>
                 <div><span>Hints</span><strong>{enabledHints ? `${enabledHints} available` : 'None'}</strong></div>
-                <div><span>Suggestions</span><strong>{config.allowSuggestions ? 'On' : 'Off'}</strong></div>
+                <div><span>Suggestions</span><strong>{config.allowSuggestions ? 'On — fill only' : 'Off'}</strong></div>
+                <div><span>Submitting</span><strong>Enter or Catch it</strong></div>
               </div>
               {pool.length === 0 ? (
                 <div className="alert alert-bad mt-2">No Pokémon match these filters. Loosen a filter to start.</div>
@@ -487,7 +559,7 @@ export default function WhosThatPage() {
   /* ----------------------------- Game ----------------------------- */
   const playerName = (i: number) => (config.playMode === 'pass' ? players[i] || `Player ${i + 1}` : 'You')
   const activePlayer = question?.playerIndex ?? 0
-  const showColoredSil = question?.asSilhouette && config.silhouetteColor
+  const showTintedSil = question?.asSilhouette && config.silhouetteTint
   const enabledHintCats = config.hintsEnabled ? config.hintCats : []
   const nextHint = enabledHintCats.find((h) => !hints.includes(h))
   const allHints = question ? hintEntries(question.pokemon, hints) : []
@@ -546,7 +618,7 @@ export default function WhosThatPage() {
                     pokemon={question.pokemon}
                     style={config.imageStyle}
                     silhouette={question.asSilhouette}
-                    silhouetteColor={showColoredSil}
+                    silhouetteColor={showTintedSil}
                     className="whos-art"
                     loading="eager"
                     alt={question.asSilhouette ? 'Mystery Pokémon silhouette' : 'Mystery Pokémon'}
@@ -554,8 +626,8 @@ export default function WhosThatPage() {
                 </div>
                 <div className="center" style={{ marginTop: 4 }}>
                   {question.asSilhouette
-                    ? <span className="pill"><EyeOff /> Silhouette round</span>
-                    : <span className="pill"><Eye /> Color round</span>}
+                    ? <span className="pill"><EyeOff /> {config.silhouetteTint ? 'Type-colored silhouette' : 'Pure-black silhouette'}</span>
+                    : <span className="pill"><Eye /> Original artwork</span>}
                   {config.playMode === 'pass' && <span className="muted" style={{ marginLeft: 8, fontSize: 13 }}>{playerName(activePlayer)}’s turn</span>}
                 </div>
               </div>
@@ -585,14 +657,13 @@ export default function WhosThatPage() {
                     onChange={(v) => { setInput(v); if (error) setError('') }}
                     onSubmit={(match, raw) => handleSubmit(match, raw)}
                     allowSuggestions={config.allowSuggestions}
-                    autoSubmit={config.autoSubmit}
                     size="lg"
                     placeholder="Who’s that Pokémon?"
                     disabled={phase !== 'playing'}
                     inputRef={inputRef}
                     hintText={config.allowSuggestions
-                      ? (config.autoSubmit ? 'Start typing — suggestions help with spelling. Pause on an exact name to auto-catch.' : 'Start typing, pick a suggestion or finish the name, then press Enter or hit Catch.')
-                      : (config.autoSubmit ? 'Suggestions are off. Spell the full name correctly and it will auto-catch after a beat.' : 'Suggestions are off. Type the full name, then press Enter or hit Catch.')}
+                      ? 'Suggestions only fill the box. Finish typing, then press Enter or click Catch it — nothing submits on its own.'
+                      : 'Suggestions are off. Type the full name, then press Enter or click Catch it.'}
                   />
                 </div>
                 {error && <div className="alert alert-bad mt-2"><X size={15} /> {error}</div>}
@@ -725,7 +796,7 @@ function FinishScreen({
             </div>
           ))}
         </div>
-        <div className="muted" style={{ fontSize: 12, marginTop: 12 }}>Image style: {config.imageStyle === 'art' ? 'Official artwork' : config.imageStyle === 'home' ? 'HOME 3D renders' : 'Pixel sprites'} · all transparent cut-outs, no backgrounds.</div>
+        <div className="muted" style={{ fontSize: 12, marginTop: 12 }}>Stage: {stageLabel(config.mode, config.silhouetteTint)} · Artwork: {config.imageStyle === 'art' ? 'Official artwork' : config.imageStyle === 'home' ? 'HOME 3D renders' : 'Pixel sprites'} · all transparent cut-outs, no backgrounds.</div>
       </div>
     </div>
   )

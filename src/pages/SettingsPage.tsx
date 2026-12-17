@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
-  Check, Eye, EyeOff, Image as ImageIcon, Keyboard, Palette, Play, RotateCcw, ShieldCheck, Sparkles, Timer, Volume2,
-  Wand2, Zap,
+  Check, CornerDownLeft, Eye, Image as ImageIcon, Keyboard, Palette, Play, RotateCcw, ShieldCheck, Sparkles, Timer, Volume2,
+  Wand2,
 } from 'lucide-react'
 import { DEFAULT_SETTINGS, THEMES, useApp, type Settings } from '../store/AppStore'
 import { useData } from '../data/DataContext'
@@ -44,7 +44,7 @@ export default function SettingsPage() {
         <div>
           <div className="eyebrow"><Wand2 size={13} /> Settings</div>
           <h1 className="page-title">Make the arena yours</h1>
-          <p className="page-sub">Themes, accent colors, backgrounds, motion, sound, default answer styles, timers and silhouette colors. Changes apply instantly and save automatically in this browser.</p>
+          <p className="page-sub">Themes, accent colors, backgrounds, motion, sound, default typing help and timers. Changes apply instantly and save automatically in this browser. Image style and silhouettes are chosen per game setup.</p>
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
           {savedToast && <span className="pill pill-good"><Check size={12} /> {savedToast}</span>}
@@ -111,15 +111,10 @@ export default function SettingsPage() {
           <section className="card card-pad">
             <div className="card-title" style={{ marginBottom: 4 }}><ShieldCheck /> Game play defaults</div>
             <p className="card-sub" style={{ marginBottom: 8 }}>These are the starting values when you open a game setup for the first time. Every game also lets you override them per session.</p>
-            <ToggleRow
-              checked={settings.answerMode === 'auto'}
-              onChange={(v) => patch({ answerMode: v ? 'auto' : 'confident' })}
-              title={`Default answer style: ${settings.answerMode === 'auto' ? 'Auto-catch' : 'Confident'}`}
-              desc={settings.answerMode === 'auto'
-                ? 'When you finish spelling a Pokémon’s exact name in a guessing game, it submits itself after a short pause (default). Clicking a suggestion catches instantly.'
-                : 'Guessing games wait for you to press Enter or click Catch. Great if you want to double-check your spelling before committing.'}
-              icon={<Zap size={15} />}
-            />
+            <div className="alert alert-info" style={{ fontSize: 12.5, marginBottom: 8 }}>
+              <CornerDownLeft size={15} />
+              <span><strong>Answers never auto-submit.</strong> Typing or clicking a suggestion only fills the box — every guessing game waits for you to press <b>Enter</b> or click its answer button.</span>
+            </div>
             <ToggleRow
               checked={settings.typeahead}
               onChange={(v) => patch({ typeahead: v })}
@@ -141,20 +136,13 @@ export default function SettingsPage() {
                 <span className="pill pill-accent mono">{settings.defaultTimerSec}s</span>
               </div>
             )}
-            <ToggleRow
-              checked={settings.silhouetteColor}
-              onChange={(v) => patch({ silhouetteColor: v })}
-              title={`Colored silhouettes: ${settings.silhouetteColor ? 'Enabled' : 'Disabled (pure black)'}`}
-              desc="When enabled, silhouette rounds in Who’s That Pokémon? tint the pure-black alpha mask with the Pokémon’s type colours. When disabled, silhouettes stay solid black — and there is never a background inside any Pokémon image."
-              icon={settings.silhouetteColor ? <Sparkles size={15} /> : <EyeOff size={15} />}
-            />
             <div className="field-label" style={{ marginTop: 8 }}><ImageIcon size={13} /> Preferred artwork style</div>
             <Segmented
               value={settings.imageStyle}
               onChange={(v) => patch({ imageStyle: v })}
               options={[{ value: 'art', label: 'Official artwork' }, { value: 'home', label: 'HOME 3D render' }, { value: 'pixel', label: 'Pixel sprite' }]}
             />
-            <div className="field-help">All three are transparent PNGs. Official artwork is the default for Who’s That Pokémon?; artwork style can still be changed inside each game setup.</div>
+            <div className="field-help">All three are transparent PNGs. Official artwork is the default for Who’s That Pokémon?; artwork style, Original/Silhouette/Mixed modes and silhouette tint are all chosen directly inside the game setup.</div>
           </section>
 
           <section className="card card-pad">
@@ -200,7 +188,7 @@ export default function SettingsPage() {
           <div className="card card-pad settings-preview">
             <div className="eyebrow"><Sparkles size={13} /> Live preview</div>
             <h3 className="card-title" style={{ fontSize: 22, marginBottom: 6 }}>Who’s that Pokémon?</h3>
-            <p className="card-sub" style={{ marginBottom: 14 }}>Your theme, accent colors, silhouettes and timer settings all show up in-game like this.</p>
+            <p className="card-sub" style={{ marginBottom: 14 }}>Your theme, accent colors, artwork style and timer defaults all show up in-game like this.</p>
             {demo && (
               <div className="settings-demo-stage">
                 <PokemonImage pokemon={demo} style={settings.imageStyle} className="settings-demo-art" loading="eager" alt="Preview Pokémon" />
@@ -210,20 +198,15 @@ export default function SettingsPage() {
                 </div>
                 <div className="row" style={{ gap: 8, justifyContent: 'center', marginTop: 12 }}>
                   <button className="btn btn-primary btn-sm" onClick={() => { sfx('correct', settings); playCry(demo.id, settings, { force: true }) }}><Play size={13} /> Test sound + cry</button>
-                  <button className="btn btn-secondary btn-sm" onClick={() => { updateSettings({ silhouetteColor: !settings.silhouetteColor }); flash(!settings.silhouetteColor ? 'Colored silhouettes ON' : 'Pure black silhouettes') }}><EyeOff size={13} /> {settings.silhouetteColor ? 'Colored silhouettes ON' : 'Pure black'}</button>
-                </div>
-                <div className="settings-demo-sil">
-                  <div className="settings-demo-sil-label">Silhouette preview · {settings.silhouetteColor ? 'colored' : 'pure black'} · no background</div>
-                  <PokemonImage pokemon={demo} silhouette silhouetteColor={settings.silhouetteColor} className="settings-sil-art" alt="Silhouette preview" />
                 </div>
               </div>
             )}
             <div className="summary-list mt-2">
               <div><span>Theme</span><strong>{THEMES.find((t) => t.id === settings.theme)?.name || settings.theme}</strong></div>
               <div><span>Background</span><strong>{BG_OPTIONS.find((b) => b.value === settings.bgEffect)?.label}</strong></div>
-              <div><span>Answer style</span><strong>{settings.answerMode === 'auto' ? 'Auto-catch exact names' : 'Confident (Enter / click)'}</strong></div>
+              <div><span>Submitting</span><strong>Enter or Catch button</strong></div>
               <div><span>Timers by default</span><strong>{settings.defaultTimer ? `${settings.defaultTimerSec}s` : 'Off'}</strong></div>
-              <div><span>Silhouettes</span><strong>{settings.silhouetteColor ? 'Colored when enabled' : 'Pure black'}</strong></div>
+              <div><span>Silhouettes</span><strong>Chosen per game setup</strong></div>
               <div><span>Motion</span><strong>{settings.reduceMotion ? 'Reduced' : 'Full'}</strong></div>
             </div>
           </div>

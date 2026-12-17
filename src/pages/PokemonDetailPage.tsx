@@ -515,13 +515,13 @@ export default function PokemonDetailPage() {
                   <div className="gallery-img-wrap silhouette-light">
                     <PokemonImage pokemon={p} silhouette silhouetteColor={false} className="gallery-img" alt={`${p.display} black silhouette`} />
                   </div>
-                  <div className="gallery-cap"><span>Pure silhouette (no background)</span></div>
+                  <div className="gallery-cap"><span>Pure-black silhouette (no background)</span></div>
                 </div>
                 <div className="gallery-tile">
                   <div className="gallery-img-wrap silhouette-light">
                     <PokemonImage pokemon={p} silhouette silhouetteColor className="gallery-img" alt={`${p.display} type-colored silhouette`} />
                   </div>
-                  <div className="gallery-cap"><span>Colored silhouette</span></div>
+                  <div className="gallery-cap"><span>Type-colored silhouette{p.types.length > 1 ? ' · both type colors blended' : ''}</span></div>
                 </div>
               </div>
               <div className="field-help">Every image is a transparent PNG or CSS alpha-mask — no scenes or boxes are baked into any Pokémon asset. If a shiny render is unavailable, the site falls back gracefully.</div>
