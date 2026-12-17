@@ -1,9 +1,3 @@
-export const TYPE_ICONS: Record<string, string> = {
-  normal: '⭕', fire: '🔥', water: '💧', electric: '⚡', grass: '🌿', ice: '❄️',
-  fighting: '🥊', poison: '☠️', ground: '⛰️', flying: '🪽', psychic: '🔮', bug: '🐛',
-  rock: '🪨', ghost: '👻', dragon: '🐉', dark: '🌙', steel: '⚙️', fairy: '✨',
-}
-
 export const TYPE_COLORS: Record<string, { main: string; soft: string; deep: string; text: string }> = {
   normal: { main: '#9da3ad', soft: '#c7ccd4', deep: '#5e6470', text: '#10141c' },
   fire: { main: '#ff7a45', soft: '#ffb088', deep: '#c8431a', text: '#1c0d06' },
@@ -108,4 +102,30 @@ export const PLAYER_COLORS = [
   '#ff5f7e', '#58a6ff', '#f5c542', '#4ade80', '#b07bff', '#ff8b3d', '#2dd4bf', '#f472b6',
 ]
 
-export const AVATAR_EMOJIS = ['🧢', '🕶️', '🦊', '🐉', '🦅', '🌟', '👾', '🧪', '🎧', '🔥', '🌊', '⚡', '🌙', '🍀', '🎯', '🍥']
+export const AVATARS: { id: string; label: string }[] = [
+  { id: 'cap', label: 'Rookie cap' },
+  { id: 'spark', label: 'Spark' },
+  { id: 'flame', label: 'Flame' },
+  { id: 'bolt', label: 'Volt' },
+  { id: 'leaf', label: 'Sprout' },
+  { id: 'wave', label: 'Ripple' },
+  { id: 'moon', label: 'Moonlight' },
+  { id: 'star', label: 'Starlight' },
+  { id: 'crown', label: 'Champion' },
+  { id: 'rocket', label: 'Blast off' },
+  { id: 'compass', label: 'Wayfinder' },
+  { id: 'shield', label: 'Guardian' },
+  { id: 'ghost', label: 'Phantom' },
+  { id: 'cat', label: 'Alley cat' },
+  { id: 'bird', label: 'Sky bird' },
+  { id: 'gem', label: 'Jewel' },
+  { id: 'clover', label: 'Lucky clover' },
+  { id: 'target', label: 'Sharpshooter' },
+]
+
+export const DEFAULT_AVATAR = 'cap'
+const AVATAR_ID_SET = new Set<string>(AVATARS.map((a) => a.id))
+/** Maps legacy or unknown avatar values (including old emoji saves) to a valid icon id. */
+export function normalizeAvatarId(value: unknown): string {
+  return typeof value === 'string' && AVATAR_ID_SET.has(value) ? value : DEFAULT_AVATAR
+}

@@ -5,18 +5,19 @@ import {
   ShieldAlert, Sparkles, Users, Wifi, WifiOff, Zap,
 } from 'lucide-react'
 import { useApp } from '../store/AppStore'
-import { useOnlineRoom } from './useOnlineRoom'
+import { useOnline } from './OnlineProvider'
 import { OnlineLobby } from './OnlineLobby'
 import { OnlinePlay } from './OnlinePlay'
-import { AVATAR_EMOJIS } from '../lib/constants'
+import { AVATARS, normalizeAvatarId } from '../lib/constants'
+import { AvatarGlyph } from '../components/icons'
 
 export default function OnlinePage() {
   const { profile, updateProfile } = useApp()
-  const api = useOnlineRoom(profile)
+  const api = useOnline()
   const [sp] = useSearchParams()
   const inviteCode = (sp.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
   const [displayName, setDisplayName] = useState(profile.name || 'Trainer')
-  const [avatar, setAvatar] = useState(profile.avatar || AVATAR_EMOJIS[0])
+  const [avatar, setAvatar] = useState(() => normalizeAvatarId(profile.avatar))
   const [joinCode, setJoinCode] = useState(inviteCode)
   const [starting, setStarting] = useState<'create' | 'join' | null>(null)
 
@@ -141,8 +142,10 @@ export default function OnlinePage() {
             <div className="card-title" style={{ marginBottom: 10 }}><Sparkles /> Your trainer for this room</div>
             <div className="row wrap" style={{ gap: 10 }}>
               <div className="avatar-picker">
-                {AVATAR_EMOJIS.map((a) => (
-                  <button key={a} className={`avatar-opt ${avatar === a ? 'active' : ''}`} onClick={() => setAvatar(a)} aria-label={`Choose avatar ${a}`}>{a}</button>
+                {AVATARS.map((a) => (
+                  <button key={a.id} type="button" title={a.label} className={`avatar-opt ${avatar === a.id ? 'active' : ''}`} onClick={() => setAvatar(a.id)} aria-label={`Choose avatar: ${a.label}`}>
+                    <AvatarGlyph id={a.id} size={19} />
+                  </button>
                 ))}
               </div>
               <input className="input" style={{ flex: 1, minWidth: 180 }} value={displayName} maxLength={18} onChange={(e) => setDisplayName(e.target.value)} placeholder="Trainer name" aria-label="Trainer name" />

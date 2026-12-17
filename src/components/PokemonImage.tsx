@@ -75,7 +75,7 @@ export function PokemonImage({
     const c2 = TYPE_COLORS[pTypes[1] || pTypes[0] || 'normal']?.main || c1
     const bg = silhouetteColor
       ? `linear-gradient(140deg, ${c1}, ${c2})`
-      : 'var(--silhouette, #05070f)'
+      : 'var(--silhouette, #02050c)'
     const maskStyle: CSSProperties = {
       width: '100%', height: '100%',
       WebkitMaskImage: `url("${maskSrc}")`,
@@ -88,7 +88,7 @@ export function PokemonImage({
       ...commonStyle,
     }
     return (
-      <div className={`poke-mask-wrap ${className}`} role={decorative ? undefined : 'img'} aria-label={label || undefined} aria-hidden={decorative || undefined}>
+      <div className={`poke-mask-wrap ${silhouetteColor ? 'sil-colored' : 'sil-pure'} ${className}`} role={decorative ? undefined : 'img'} aria-label={label || undefined} aria-hidden={decorative || undefined}>
         <div className={`poke-mask ${imgClassName}`} style={maskStyle} />
       </div>
     )

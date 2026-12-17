@@ -337,10 +337,12 @@ export default function DexlePage() {
   const timeRounded = Math.ceil(timeLeft)
   const dailyNum = dayNumber(dailyDate)
 
-  const emojiGrid = guesses.map((g) => g.marks.map((m) => (m === 'correct' ? '🟩' : m === 'present' ? '🟨' : '⬛')).join('')).join('\n')
+  const markChar = (m: Mark) => (m === 'correct' ? 'G' : m === 'present' ? 'Y' : '-')
+  const shareGrid = guesses.map((g) => g.marks.map(markChar).join('')).join('\n')
+  const shareLegend = 'G = right spot · Y = wrong spot · - = absent'
   const shareText = mode === 'daily'
-    ? `PokéArena Dexle #${dailyNum} (${guesses[0]?.word.length || wordLen} letters)\n${phase === 'won' ? `${guesses.length}/6` : 'X/6'}\n\n${emojiGrid}`
-    : `PokéArena Dexle — Free Play (${wordLen} letters)\n${phase === 'won' ? `${guesses.length}/6` : 'X/6'}\n\n${emojiGrid}`
+    ? `PokéArena Dexle #${dailyNum} (${guesses[0]?.word.length || wordLen} letters) — ${phase === 'won' ? `${guesses.length}/6` : 'X/6'}\n${shareLegend}\n\n${shareGrid}`
+    : `PokéArena Dexle — Free Play (${wordLen} letters) — ${phase === 'won' ? `${guesses.length}/6` : 'X/6'}\n${shareLegend}\n\n${shareGrid}`
 
   const copyShare = async () => {
     try {
@@ -597,9 +599,14 @@ export default function DexlePage() {
                 <button className="btn btn-secondary" onClick={copyShare}><Clipboard /> {copied ? 'Copied!' : 'Copy result grid'}</button>
                 <button className="btn btn-secondary" onClick={() => playCry(target.id, settings)}><Sparkles /> Play cry</button>
               </div>
-              <div className="dexle-share-preview">
-                {guesses.map((g, i) => <div key={i}>{g.marks.map((m) => (m === 'correct' ? '🟩' : m === 'present' ? '🟨' : '⬛')).join('')}</div>)}
+              <div className="dexle-share-preview" aria-label="Result grid preview: green is right spot, yellow is wrong spot, grey is absent">
+                {guesses.map((g, i) => (
+                  <div key={i} className="share-row">
+                    {g.marks.map((m, j) => <span key={j} className={`share-cell ${m}`} title={m === 'correct' ? 'Right spot' : m === 'present' ? 'Wrong spot' : 'Absent'} />)}
+                  </div>
+                ))}
               </div>
+              <div className="field-help center">Copy grid uses <b>G</b> (right spot), <b>Y</b> (wrong spot) and <b>-</b> (absent) — clean text, no emoji.</div>
               <div className="row wrap mt-2" style={{ gap: 10 }}>
                 {mode === 'daily' ? (
                   <button className="btn btn-primary btn-block" onClick={() => startFree()}><Dices /> Play Free Play next</button>

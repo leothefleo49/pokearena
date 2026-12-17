@@ -16,7 +16,8 @@ import { Segmented, ToggleRow } from '../components/Toggle'
 import { RULES_META, attackerEffectiveness, availableTypes, effectiveness, formatMult, getTypeChart, type RulesGen } from '../lib/typeChart'
 import { genRoman, randomOf } from '../lib/pokemon'
 import { fireConfetti, playCry, sfx, stopCry } from '../lib/audio'
-import { PLAYER_COLORS, TYPE_ICONS } from '../lib/constants'
+import { PLAYER_COLORS } from '../lib/constants'
+import { TypeIcon } from '../components/icons'
 
 type TTKind = 'multiplier' | 'weakness' | 'mixed'
 
@@ -467,7 +468,7 @@ export default function TypeTrainerPage() {
                       {question.optionTypes ? (
                         question.optionTypes[i] && (
                           <span className="tt-opt-type" style={typeVars(question.optionTypes[i])}>
-                            <span aria-hidden="true">{TYPE_ICONS[question.optionTypes[i]]}</span>
+                            <TypeIcon type={question.optionTypes[i]} size={18} />
                             {typeLabel(question.optionTypes[i])}
                           </span>
                         )

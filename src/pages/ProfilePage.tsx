@@ -9,8 +9,9 @@ import { useData } from '../data/DataContext'
 import { PokemonImage } from '../components/PokemonImage'
 import { Modal } from '../components/Modal'
 import { PageFooter } from '../components/Layout'
-import { AVATAR_EMOJIS, GENERATIONS } from '../lib/constants'
+import { AVATARS, normalizeAvatarId } from '../lib/constants'
 import { artUrl, genRoman, padDex } from '../lib/pokemon'
+import { AvatarGlyph, AppIcon } from '../components/icons'
 
 const GAME_LABELS: Record<string, string> = {
   whos: 'Who’s That Pokémon?', wheel: 'Wheel of Clues', trivia: 'Trivia Blitz', dexle: 'Dexle',
@@ -101,8 +102,14 @@ export default function ProfilePage() {
       ctx.fillStyle = accent; ctx.fillText('Arena', 56 + wPoké, 82)
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '600 12px Inter, Segoe UI, sans-serif'
       ctx.fillText('OFFICIAL TRAINER CARD', 58, 106)
-      // avatar + name
-      ctx.font = '64px Segoe UI Emoji, Apple Color Emoji, sans-serif'; ctx.fillText(profile.avatar || '🧢', 56, 192)
+      // icon badge + name (drawn with vector shapes so the PNG never depends on emoji fonts)
+      ctx.fillStyle = hexA(accent, 0.16); roundRect(ctx, 54, 136, 72, 72, 22); ctx.fill()
+      ctx.strokeStyle = hexA(accent, 0.55); ctx.lineWidth = 2; roundRect(ctx, 54, 136, 72, 72, 22); ctx.stroke()
+      ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(90, 172, 19, 0, Math.PI * 2); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(71, 172); ctx.lineTo(109, 172); ctx.stroke()
+      ctx.fillStyle = '#0b1225'; ctx.beginPath(); ctx.arc(90, 172, 7, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = accent2; ctx.lineWidth = 3; ctx.stroke()
+      ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(90, 172, 2.4, 0, Math.PI * 2); ctx.fill()
       ctx.fillStyle = '#ffffff'; ctx.font = '800 52px Sora, Segoe UI, sans-serif'; ctx.fillText(profile.name || 'Trainer', 150, 186)
       ctx.fillStyle = accent; ctx.font = '700 18px Inter, Segoe UI, sans-serif'; ctx.fillText(`LEVEL ${level}  ·  ${xp.toLocaleString()} XP`, 152, 218)
       // xp bar
@@ -185,7 +192,7 @@ export default function ProfilePage() {
               {fav && <PokemonImage pokemon={fav} className="trainer-fav-art" loading="eager" alt={fav.display} />}
             </div>
             <div className="trainer-card-id">
-              <div className="trainer-card-avatar">{profile.avatar}</div>
+              <div className="trainer-card-avatar"><AvatarGlyph id={profile.avatar} size={26} /></div>
               <div>
                 <div className="trainer-card-name">{profile.name || 'Trainer'}</div>
                 <div className="muted" style={{ fontSize: 12.5 }}>{xp.toLocaleString()} XP · {levelProgress >= 1 ? 'Max level' : `${Math.round(levelProgress * 100)}% to level ${level + 1}`}</div>
@@ -215,8 +222,10 @@ export default function ProfilePage() {
             </div>
             <div className="field-label" style={{ marginTop: 14 }}>Avatar</div>
             <div className="avatar-picker">
-              {AVATAR_EMOJIS.map((a) => (
-                <button key={a} className={`avatar-opt ${profile.avatar === a ? 'active' : ''}`} onClick={() => updateProfile({ avatar: a })} aria-label={`Choose avatar ${a}`}>{a}</button>
+              {AVATARS.map((a) => (
+                <button key={a.id} type="button" title={a.label} className={`avatar-opt ${normalizeAvatarId(profile.avatar) === a.id ? 'active' : ''}`} onClick={() => updateProfile({ avatar: a.id })} aria-label={`Choose avatar: ${a.label}`}>
+                  <AvatarGlyph id={a.id} size={19} />
+                </button>
               ))}
             </div>
             <div className="field-label" style={{ marginTop: 14 }}><Heart size={13} /> Favorite Pokémon (shown on your trainer card)</div>
@@ -259,7 +268,7 @@ export default function ProfilePage() {
           const has = !!unlocked[a.id]
           return (
             <div key={a.id} className={`achievement-card card ${has ? 'unlocked' : 'locked'}`} style={{ ['--tier' as string]: TIER_COLORS[a.tier] }}>
-              <div className="achievement-icon">{has ? a.icon : <Lock size={18} />}</div>
+              <div className="achievement-icon">{has ? <AppIcon name={a.icon} size={19} /> : <Lock size={18} />}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="row wrap" style={{ gap: 6 }}><strong>{a.title}</strong><span className="pill" style={{ fontSize: 9.5, padding: '1px 6px', color: TIER_COLORS[a.tier], borderColor: TIER_COLORS[a.tier] }}>{a.tier}</span></div>
                 <p>{a.desc}</p>
@@ -374,4 +383,4 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-void [GENERATIONS, GENERATIONS.length]
+

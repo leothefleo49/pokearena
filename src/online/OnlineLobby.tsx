@@ -12,6 +12,8 @@ import type { OnlineGameType, OnlineSettings, OnlineGroup, ScopeMode } from './t
 import { CLUE_DEFS, DEFAULT_CLUE_IDS, type ClueCategoryId } from '../lib/wheelClues'
 import { TRIVIA_CATEGORIES, type TriviaCategory, type TriviaLevel } from '../lib/triviaGen'
 import { ClueIcon } from '../components/ClueIcon'
+import { AvatarGlyph } from '../components/icons'
+import { GameKeyButton } from '../components/GameKey'
 import { Segmented, Toggle, ToggleRow } from '../components/Toggle'
 
 const GAME_CARDS: { id: OnlineGameType; title: string; desc: string; icon: React.ReactNode; tone: string }[] = [
@@ -125,7 +127,7 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                 return (
                   <div key={p.id} className={`lobby-player ${you ? 'you' : ''}`}>
                     <div className="lobby-player-head">
-                      <div className="lobby-avatar" style={{ borderColor: p.color }}>{p.avatar}</div>
+                      <div className="lobby-avatar" style={{ borderColor: p.color }}><AvatarGlyph id={p.avatar} size={21} /></div>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div className="row wrap" style={{ gap: 6 }}>
                           <strong>{p.name}</strong>
@@ -149,7 +151,8 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                       <div className="your-library">
                         <div className="row between wrap" style={{ gap: 8, marginBottom: 8 }}>
                           <span className="field-label" style={{ margin: 0 }}><Gamepad2 size={13} /> Your library — tick every game you own or can play</span>
-                          <div className="row" style={{ gap: 6 }}>
+                          <div className="row wrap" style={{ gap: 6 }}>
+                            <GameKeyButton games={core.games} />
                             <button className="btn btn-ghost btn-sm" onClick={() => api.setMyGames(core.games.map((g) => g.id))}>All</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => api.setMyGames([])}>None</button>
                           </div>
@@ -161,7 +164,7 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                               <button key={g.id} className={`chip chip-game ${on ? 'active' : ''}`} style={{ ['--game-color' as string]: g.color }} onClick={() => {
                                 const next = on ? p.games.filter((x) => x !== g.id) : [...p.games, g.id]
                                 api.setMyGames(next)
-                              }} title={`${g.name} · ${g.year}`}>
+                              }} title={`${g.abbr} — ${g.name} · ${g.year}`} aria-label={`${g.abbr} — ${g.name}`}>
                                 {on && <Check size={12} />} {g.abbr}
                               </button>
                             )
@@ -285,11 +288,15 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                 </div>
                 {room.settings.scopeMode === 'host' && (
                   <div className="mt-1">
+                    <div className="row between wrap" style={{ gap: 8, marginBottom: 7 }}>
+                      <span className="muted" style={{ fontSize: 11.5 }}>Pick the games everyone can use</span>
+                      <GameKeyButton games={core.games} />
+                    </div>
                     <div className="chips">
                       {core.games.map((g) => {
                         const on = room.settings.hostGames.includes(g.id)
                         return (
-                          <button key={g.id} className={`chip chip-game ${on ? 'active' : ''}`} style={{ ['--game-color' as string]: g.color }} onClick={() => toggleHostGame(g.id)}>{g.abbr}</button>
+                          <button key={g.id} className={`chip chip-game ${on ? 'active' : ''}`} style={{ ['--game-color' as string]: g.color }} onClick={() => toggleHostGame(g.id)} title={`${g.abbr} — ${g.name}`} aria-label={`${g.abbr} — ${g.name}`}>{g.abbr}</button>
                         )
                       })}
                     </div>
@@ -469,7 +476,7 @@ function GroupCard({ group, core, players }: { group: OnlineGroup; core: CoreDat
         <span className="pill">{members.length} players</span>
       </div>
       <div className="row wrap" style={{ gap: 5, margin: '8px 0' }}>
-        {members.map((m) => m && <span key={m.id} className="pill" style={{ borderColor: m.color }}>{m.avatar} {m.name}</span>)}
+        {members.map((m) => m && <span key={m.id} className="pill" style={{ borderColor: m.color }}><AvatarGlyph id={m.avatar} size={13} /> {m.name}</span>)}
       </div>
       <div className="row wrap" style={{ gap: 5 }}>
         {group.gamelessFallback ? (

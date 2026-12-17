@@ -58,7 +58,7 @@ export default function GamesPage() {
     {
       to: '/play/dexle', eyebrow: 'Wordle, Pokédex-style', title: 'Dexle', badge: 'Daily puzzle',
       desc: 'Six guesses to spell a secret Pokémon’s name. Green, yellow and grey tiles tell you how close you are. A new daily puzzle for everyone, plus endless Free Play at 4–12 letters.',
-      bullets: ['Daily shared puzzle with emoji share grid', 'Free Play at any name length from 4 to 12', 'Optional gradual hints and puzzle timer'],
+      bullets: ['Daily shared puzzle with copyable result grid', 'Free Play at any name length from 4 to 12', 'Optional gradual hints and puzzle timer'],
       tags: [{ label: 'Daily', icon: <CalendarDays size={12} /> }, { label: 'Free play', icon: <Sparkles size={12} /> }, { label: 'Share grid', icon: <Zap size={12} /> }],
       icon: <CalendarDays />, tone: '#34d399', artId: 137, artTypes: ['normal'],
     },

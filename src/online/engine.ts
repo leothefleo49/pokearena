@@ -1,6 +1,6 @@
 import type { CoreData, DetailsData, Pokemon } from '../data/types'
 import { buildPool } from '../data/DataContext'
-import { AVATAR_EMOJIS, PLAYER_COLORS } from '../lib/constants'
+import { DEFAULT_AVATAR, normalizeAvatarId, PLAYER_COLORS } from '../lib/constants'
 import { CLUE_BY_ID, DEFAULT_CLUE_IDS, buildClue, selectableClueIds, type ClueCategoryId, type ClueContext } from '../lib/wheelClues'
 import { TRIVIA_CATEGORIES, createTriviaContext, generateTriviaQuestions, publicQuestion, type TriviaCategory, type TriviaLevel } from '../lib/triviaGen'
 import { findPokemon, randomOf } from '../lib/pokemon'
@@ -209,7 +209,7 @@ export function createHostRoom(code: string, hostId: string, profile: { name: st
   const host: OnlinePlayer = {
     id: hostId,
     name: (profile.name || 'Trainer').slice(0, 18),
-    avatar: profile.avatar || AVATAR_EMOJIS[0],
+    avatar: normalizeAvatarId(profile.avatar),
     color: PLAYER_COLORS[0],
     games: [],
     isHost: true,
@@ -689,7 +689,7 @@ export function hostHandleMessage(room: HostRoomState, msg: WireMessage, data: E
     const gameIds = new Set(data.core.games.map((g) => g.id))
     const incomingGames = Array.isArray(payload.games) ? (payload.games as unknown[]).map(Number).filter((n) => gameIds.has(n)) : []
     const name = String(payload.name || known?.name || 'Trainer').trim().slice(0, 18) || 'Trainer'
-    const avatar = String(payload.avatar || known?.avatar || AVATAR_EMOJIS[0]).slice(0, 8) || '🧢'
+    const avatar = normalizeAvatarId(payload.avatar || known?.avatar || DEFAULT_AVATAR)
     let players = room.players
     let chat = room.chat
     if (known) {
@@ -810,13 +810,9 @@ export function hostAdvance(room: HostRoomState, groupId: string, data: EngineDa
 
 export function hostTick(room: HostRoomState, data: EngineData, now: number): HostRoomState {
   if (room.phase === 'lobby') {
-    // Prune players who vanished for 45+ seconds.
-    const stale = room.players.filter((p) => p.id !== room.hostId && now - (room.presence[p.id] ?? 0) > 45000)
-    if (!stale.length) return room
-    const staleIds = new Set(stale.map((p) => p.id))
-    const players = room.players.filter((p) => !staleIds.has(p.id))
-    const presence = { ...room.presence }; for (const id of staleIds) delete presence[id]
-    return touch({ ...room, players, presence }, now, true)
+    // Lobby members are never auto-kicked: people often switch browser tabs while waiting.
+    // They can leave explicitly, or the host can still see who is currently online/away.
+    return room
   }
   const offline = new Set<string>()
   for (const p of room.players) {

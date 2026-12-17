@@ -15,10 +15,12 @@ import { Typeahead } from '../components/Typeahead'
 import { PoolSelector, DEFAULT_POOL_FILTER, filterSummary } from '../components/PoolSelector'
 import { Segmented } from '../components/Toggle'
 import { ClueIcon } from '../components/ClueIcon'
+import { ScrollTabs } from '../components/ScrollTabs'
 import { PageFooter } from '../components/Layout'
 import {
-  COLOR_LABELS, GENERATIONS, MOVE_CLASS_LABELS, STAT_META, TYPE_ICONS, TYPE_LIST, labelFor,
+  COLOR_LABELS, GENERATIONS, MOVE_CLASS_LABELS, STAT_META, TYPE_LIST, labelFor,
 } from '../lib/constants'
+import { TypeIcon } from '../components/icons'
 import { RULES_META, availableTypes, defensiveProfile, formatMult, getTypeChart, type RulesGen } from '../lib/typeChart'
 import { buildFacts } from '../lib/facts'
 import {
@@ -56,12 +58,12 @@ export default function StudyPage() {
           </p>
         </div>
       </div>
-      <div className="tabs study-tabs">
+      <ScrollTabs className="study-tabs" ariaLabel="Study Lab sections">
         {TABS.map((t) => {
           const Icon = t.icon
-          return <button key={t.id} className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}><Icon /> {t.label}</button>
+          return <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}><Icon /> {t.label}</button>
         })}
-      </div>
+      </ScrollTabs>
       <div className="study-body">
         {tab === 'typechart' && <TypeChartTab />}
         {tab === 'flashcards' && <FlashcardsTab />}
@@ -117,6 +119,9 @@ function TypeChartTab() {
       </div>
 
       <div className="card card-pad typechart-card">
+        <div className="scroll-hint show-mobile">
+          <ArrowLeftRight size={14} /> Swipe or scroll the chart in any direction — both sliders stay visible on small screens.
+        </div>
         <div className="typechart-scroll">
           <table className="typechart">
             <thead>
@@ -126,7 +131,7 @@ function TypeChartTab() {
                   const dim = mode === 'attack' ? hover.c === t : hover.c === t
                   return (
                     <th key={t} className={`tc-col-head ${dim ? 'hl' : ''}`} style={typeVars(t)} title={t}>
-                      <span aria-hidden="true">{TYPE_ICONS[t]}</span>
+                      <TypeIcon type={t} size={16} />
                       <small>{t.slice(0, 3).toUpperCase()}</small>
                     </th>
                   )
@@ -137,7 +142,7 @@ function TypeChartTab() {
               {types.map((rowT) => (
                 <tr key={rowT} className={hover.r === rowT ? 'hl' : ''}>
                   <th className="tc-row-head" style={typeVars(rowT)}>
-                    <span aria-hidden="true">{TYPE_ICONS[rowT]}</span> {rowT[0].toUpperCase() + rowT.slice(1)}
+                    <TypeIcon type={rowT} size={14} /> {rowT[0].toUpperCase() + rowT.slice(1)}
                   </th>
                   {types.map((colT) => {
                     const mult = mode === 'attack' ? chart[rowT]?.[colT] ?? 1 : chart[colT]?.[rowT] ?? 1
@@ -466,7 +471,7 @@ function TeamTab() {
                   const covered = !!hit?.hitters.length
                   return (
                     <span key={t} className={`pill ${covered ? 'pill-good' : 'pill-bad'}`} style={{ opacity: covered ? 1 : 0.85 }} title={covered ? `Hitters: ${hit?.hitters.join(', ')}` : 'No team member has a super-effective STAB type'}>
-                      {TYPE_ICONS[t]} {t} {covered ? <Check size={11} /> : <X size={11} />}
+                      <TypeIcon type={t} size={12} /> {t} {covered ? <Check size={11} /> : <X size={11} />}
                     </span>
                   )
                 })}
@@ -480,7 +485,7 @@ function TeamTab() {
             <div className="threat-grid">
               {analysis.incoming.map((x) => (
                 <div key={x.atk} className={`threat-card ${x.weak > 0 ? (x.resist > 0 ? 'mixed' : 'danger') : x.resist > 0 ? 'safe' : ''}`} style={typeVars(x.atk)}>
-                  <div className="row between"><span className="row" style={{ gap: 6, fontWeight: 700 }}><span aria-hidden="true">{TYPE_ICONS[x.atk]}</span> {x.atk}</span><span className="mono" style={{ fontSize: 12 }}>{x.weak} weak · {x.resist} resist</span></div>
+                  <div className="row between"><span className="row" style={{ gap: 6, fontWeight: 700 }}><TypeIcon type={x.atk} size={14} /> {x.atk}</span><span className="mono" style={{ fontSize: 12 }}>{x.weak} weak · {x.resist} resist</span></div>
                   <div className="threat-bars">
                     <i className="w" style={{ width: `${(x.weak / team.length) * 100}%` }} />
                     <i className="r" style={{ width: `${(x.resist / team.length) * 100}%` }} />

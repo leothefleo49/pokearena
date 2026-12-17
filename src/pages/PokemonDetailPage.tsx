@@ -21,6 +21,7 @@ import {
 } from '../lib/pokemon'
 import { playCry, stopCry } from '../lib/audio'
 import { PageFooter } from '../components/Layout'
+import { ScrollTabs } from '../components/ScrollTabs'
 
 type TabId = 'overview' | 'stats' | 'evolution' | 'moves' | 'games' | 'gallery'
 
@@ -169,7 +170,7 @@ export default function PokemonDetailPage() {
         </div>
       )}
 
-      <div className="tabs detail-tabs" role="tablist">
+      <ScrollTabs className="detail-tabs" ariaLabel="Pokémon entry sections">
         {TABS.map((t) => {
           const Icon = t.icon
           return (
@@ -179,7 +180,7 @@ export default function PokemonDetailPage() {
             </button>
           )
         })}
-      </div>
+      </ScrollTabs>
 
       <div className="detail-tab-body">
         {tab === 'overview' && (
@@ -430,13 +431,13 @@ export default function PokemonDetailPage() {
                 <input className="input input-sm" placeholder="Search moves…" value={moveSearch} onChange={(e) => { setMoveSearch(e.target.value); setMoveLimit(36) }} aria-label="Search moves" />
               </div>
             </div>
-            <div className="tabs" style={{ marginBottom: 14 }}>
+            <ScrollTabs style={{ marginBottom: 14 }} ariaLabel="Move learn methods">
               {MOVE_METHODS.map((m) => (
-                <button key={m.id} className={`tab ${moveMethod === m.key ? 'active' : ''}`} onClick={() => { setMoveMethod(m.key); setMoveLimit(36) }}>
+                <button key={m.id} role="tab" aria-selected={moveMethod === m.key} className={`tab ${moveMethod === m.key ? 'active' : ''}`} onClick={() => { setMoveMethod(m.key); setMoveLimit(36) }}>
                   {m.label} <span className="count">{speciesMoves[m.key]?.length || 0}</span>
                 </button>
               ))}
-            </div>
+            </ScrollTabs>
             <MoveList moveIds={speciesMoves[moveMethod] || []} search={moveSearch} limit={moveLimit} onMore={() => setMoveLimit((n) => n + 48)} details={details} moveNames={core.moveNames} />
             <div className="field-help">Learnset is the union across all games recorded by PokéAPI. Method buckets: level-up, machine (TM/TR/HM), egg, tutor and other (events, formes, etc.).</div>
           </section>

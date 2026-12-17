@@ -6,8 +6,11 @@ import {
 import { Brand, LogoMark } from './Logo'
 import { useApp, type AchievementDef } from '../store/AppStore'
 import { useData } from '../data/DataContext'
+import { useOnline } from '../online/OnlineProvider'
 import { padDex, suggestPokemon, genRoman } from '../lib/pokemon'
 import { TypeDots } from './TypeBadge'
+import { AvatarGlyph, AppIcon } from './icons'
+import { FullscreenButton } from './FullscreenButton'
 
 const NAV_MAIN = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -49,7 +52,9 @@ function titleForPath(pathname: string): string {
 export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { stats, profile, settings, newAchievements, clearNewAchievements, lock, xp, level, levelProgress } = useApp()
+  const { stats, profile, newAchievements, clearNewAchievements, lock, xp, level, levelProgress } = useApp()
+  const online = useOnline()
+  const liveLobby = online.role && online.room?.phase === 'lobby' ? online.room : null
   const { core } = useData()
   const [cmdkOpen, setCmdkOpen] = useState(false)
   const [commandQuery, setCommandQuery] = useState('')
@@ -139,6 +144,14 @@ export function Layout({ children }: { children: ReactNode }) {
                     </NavLink>
                   )
                 }
+                if (item.to === '/online') {
+                  return (
+                    <NavLink key={item.to} to={item.to} className={navClass}>
+                      <Icon /><span>{item.label}</span>
+                      {liveLobby ? <span className="nav-badge nav-badge-live"><i />{liveLobby.code}</span> : item.badge && <span className="nav-badge">{item.badge}</span>}
+                    </NavLink>
+                  )
+                }
                 return (
                   <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
                     <Icon /><span>{item.label}</span>{item.badge && <span className="nav-badge">{item.badge}</span>}
@@ -164,7 +177,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="sidebar-foot">
             <NavLink to="/profile" className="side-card">
               <div className="side-card-top">
-                <div className="side-avatar">{profile.avatar}</div>
+                <div className="side-avatar"><AvatarGlyph id={profile.avatar} size={19} /></div>
                 <div style={{ minWidth: 0 }}>
                   <div className="side-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile.name || 'Trainer'}</div>
                   <div className="side-lvl">Level {level} · {xp.toLocaleString()} XP</div>
@@ -187,17 +200,29 @@ export function Layout({ children }: { children: ReactNode }) {
             <button className="top-search" onClick={() => setCmdkOpen(true)} aria-label="Search Pokémon or jump to a page">
               <Search /><span>Search Pokémon or jump to…</span><kbd className="kbd">⌘K</kbd>
             </button>
+            {liveLobby && (
+              <NavLink to="/online" className="room-live-chip" title={`Room ${liveLobby.code} is live — click to return to the lobby`}>
+                <span className="room-live-dot" /><Globe2 size={13} /> Room <b className="mono">{liveLobby.code}</b> live
+              </NavLink>
+            )}
+            <FullscreenButton />
             <span className="shield-chip" title="Focus Shield locks all data pages across tabs whenever a game starts.">
               <ShieldCheck /> Shield ready
             </span>
-            <NavLink to="/profile" className="top-avatar" aria-label="Open trainer profile">{profile.avatar}</NavLink>
+            <NavLink to="/profile" className="top-avatar" aria-label="Open trainer profile"><AvatarGlyph id={profile.avatar} size={18} /></NavLink>
           </header>
 
           <div className="mobile-bar">
             <NavLink to="/" aria-label="PokéArena home"><Brand subtitle={false} /></NavLink>
             <span className="spacer" />
+            {liveLobby && (
+              <NavLink to="/online" className="mobile-room-chip" aria-label={`Room ${liveLobby.code} live — return to lobby`}>
+                <span className="room-live-dot" /><span className="mono">{liveLobby.code}</span>
+              </NavLink>
+            )}
             <button className="btn btn-ghost btn-icon" onClick={() => setCmdkOpen(true)} aria-label="Search"><Search /></button>
-            <NavLink to="/profile" className="top-avatar" aria-label="Open trainer profile">{profile.avatar}</NavLink>
+            <FullscreenButton iconOnly />
+            <NavLink to="/profile" className="top-avatar" aria-label="Open trainer profile"><AvatarGlyph id={profile.avatar} size={18} /></NavLink>
           </div>
 
           {children}
@@ -278,7 +303,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="toast-stack" aria-live="polite">
           {newAchievements.slice(-2).map((a: AchievementDef) => (
             <div className="toast" key={a.id + a.title}>
-              <div className="toast-icon">{a.icon}</div>
+              <div className="toast-icon"><AppIcon name={a.icon} size={19} /></div>
               <div>
                 <div className="toast-title"><Trophy size={12} style={{ display: 'inline', verticalAlign: -1, marginRight: 4, color: 'var(--accent)' }} />Achievement unlocked · {a.title}</div>
                 <div className="toast-desc">{a.desc}</div>

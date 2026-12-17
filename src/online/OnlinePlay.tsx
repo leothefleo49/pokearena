@@ -16,6 +16,7 @@ import { Typeahead } from '../components/Typeahead'
 import { PokemonImage } from '../components/PokemonImage'
 import { TypeBadge } from '../components/TypeBadge'
 import { ClueIcon } from '../components/ClueIcon'
+import { AvatarGlyph } from '../components/icons'
 import { CLUE_BY_ID, type RevealedClue } from '../lib/wheelClues'
 import { TRIVIA_CAT_BY_ID } from '../lib/triviaGen'
 import { PLAYER_COLORS } from '../lib/constants'
@@ -203,7 +204,7 @@ function ScoreStrip({ group, players, scores, meId, max, suffix }: { group: Onli
     <div className="online-score-strip">
       {members.map((p) => (
         <div key={p.id} className={`online-score-chip ${p.id === meId ? 'me' : ''}`} style={{ ['--pc' as string]: p.color }}>
-          <span className="online-score-avatar">{p.avatar}</span>
+          <span className="online-score-avatar"><AvatarGlyph id={p.avatar} size={16} /></span>
           <div style={{ minWidth: 0 }}>
             <span className="online-score-name">{p.name}{p.id === meId ? ' (you)' : ''}{!p.online ? ' · away' : ''}</span>
             <span className="online-score-val mono">{scores[p.id] || 0}{max != null && <small>/{max}</small>}{suffix ? ` ${suffix}` : ''}</span>
@@ -302,7 +303,7 @@ function OnlineResult({
           {sorted.map((p, i) => (
             <div key={p.id} className={`podium-row ${winnerIds.includes(p.id) ? 'win' : ''}`}>
               <span className="podium-rank">{i + 1}</span>
-              <span className="lobby-avatar" style={{ width: 28, height: 28, fontSize: 15, borderColor: p.color, borderRadius: 9 }}>{p.avatar}</span>
+              <span className="lobby-avatar" style={{ width: 28, height: 28, borderColor: p.color, borderRadius: 9 }}><AvatarGlyph id={p.avatar} size={15} /></span>
               <strong>{p.name}{p.id === meId ? ' (you)' : ''}</strong>
               <span className="mono" style={{ marginLeft: 'auto', fontWeight: 700 }}>{scores[p.id] || 0} pts</span>
             </div>

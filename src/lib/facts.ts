@@ -1,5 +1,5 @@
 import type { CoreData, DetailsData, Pokemon } from '../data/types'
-import { EGG_GROUP_LABELS, GENERATIONS, STAT_META, TYPE_ICONS, labelFor } from './constants'
+import { EGG_GROUP_LABELS, GENERATIONS, STAT_META, labelFor } from './constants'
 import { formatHeight, formatWeight, genRoman, heightFt, padDex } from './pokemon'
 
 function topBy(list: Pokemon[], fn: (p: Pokemon) => number): { p: Pokemon; v: number; ties: number } {
@@ -47,7 +47,7 @@ export function buildFacts(core: CoreData, details: DetailsData): string[] {
   const sortedTypes = Array.from(typeCount.entries()).sort((a, b) => b[1] - a[1])
   const rarest = sortedTypes[sortedTypes.length - 1]
   const mostCommon = sortedTypes[0]
-  add(`${TYPE_ICONS[mostCommon[0]]} ${mostCommon[0][0].toUpperCase() + mostCommon[0].slice(1)} is the most common type among base species (${mostCommon[1]} Pokémon), while ${TYPE_ICONS[rarest[0]]} ${rarest[0][0].toUpperCase() + rarest[0].slice(1)} is the rarest (${rarest[1]}).`)
+  add(`${mostCommon[0][0].toUpperCase() + mostCommon[0].slice(1)} is the most common type among base species (${mostCommon[1]} Pokémon), while ${rarest[0][0].toUpperCase() + rarest[0].slice(1)} is the rarest (${rarest[1]}).`)
 
   const single = base.filter((p) => p.types.length === 1).length
   const dual = base.length - single

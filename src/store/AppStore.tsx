@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ImageStyle } from '../lib/pokemon'
+import { DEFAULT_AVATAR, normalizeAvatarId } from '../lib/constants'
 
 /* ------------------------------------------------------------------ */
 /* Settings                                                            */
@@ -114,7 +115,7 @@ function randomId(): string {
 
 const DEFAULT_PROFILE: Profile = {
   name: 'Trainer',
-  avatar: '🧢',
+  avatar: DEFAULT_AVATAR,
   favoritePokemon: 25,
   playerId: randomId(),
 }
@@ -132,22 +133,22 @@ export interface AchievementDef {
 }
 
 export const ACHIEVEMENTS: AchievementDef[] = [
-  { id: 'first-game', title: 'Welcome to the Arena', desc: 'Finish your first game or trivia run.', icon: '🎮', tier: 'bronze' },
-  { id: 'whos-5', title: 'Eagle Eyes', desc: 'Get 5 correct in a single Who’s That Pokémon? run.', icon: '👁️', tier: 'bronze' },
-  { id: 'whos-streak-10', title: 'Unshakeable', desc: 'Reach a 10-answer streak in Who’s That Pokémon?', icon: '🔥', tier: 'silver' },
-  { id: 'trivia-perfect', title: 'Professor’s Pet', desc: 'Answer every question in a Trivia Blitz run correctly.', icon: '🎓', tier: 'silver' },
-  { id: 'wheel-win', title: 'Clue Hunter', desc: 'Win a round of Wheel of Clues.', icon: '🎡', tier: 'bronze' },
-  { id: 'wheel-champion', title: 'King of the Swamp', desc: 'Win a full match of Wheel of Clues.', icon: '👑', tier: 'gold' },
-  { id: 'dexle-1', title: 'Word Wizard', desc: 'Solve a Dexle puzzle.', icon: '🔤', tier: 'bronze' },
-  { id: 'dexle-3', title: 'Sharp Mind', desc: 'Solve a Dexle puzzle in 3 guesses or fewer.', icon: '🧠', tier: 'silver' },
-  { id: 'higher-10', title: 'Bigger & Better', desc: 'Reach a 10 streak in Higher or Lower.', icon: '📈', tier: 'silver' },
-  { id: 'type-ace', title: 'Type Ace', desc: 'Reach a 10 streak in Type Trainer.', icon: '⚔️', tier: 'silver' },
-  { id: 'sprint-15', title: 'Speed Typist', desc: 'Name 15 Pokémon in one Poké Sprint run.', icon: '⚡', tier: 'gold' },
-  { id: 'online-crew', title: 'Game Night', desc: 'Play an online game with friends.', icon: '🌐', tier: 'silver' },
-  { id: 'dex-100', title: 'Dex Explorer', desc: 'Open 100 different Pokémon in the Pokédex.', icon: '📚', tier: 'bronze' },
-  { id: 'collector-10', title: 'Talent Scout', desc: 'Favorite 10 different Pokémon.', icon: '💛', tier: 'bronze' },
-  { id: 'scholar-50', title: 'Study Buddy', desc: 'Master 50 flashcards.', icon: '🃏', tier: 'silver' },
-  { id: 'type-encyclopedia', title: 'Every Type Covered', desc: 'View Pokémon of all 18 types in the Pokédex.', icon: '🌈', tier: 'platinum' },
+  { id: 'first-game', title: 'Welcome to the Arena', desc: 'Finish your first game or trivia run.', icon: 'Gamepad2', tier: 'bronze' },
+  { id: 'whos-5', title: 'Eagle Eyes', desc: 'Get 5 correct in a single Who’s That Pokémon? run.', icon: 'Eye', tier: 'bronze' },
+  { id: 'whos-streak-10', title: 'Unshakeable', desc: 'Reach a 10-answer streak in Who’s That Pokémon?', icon: 'Flame', tier: 'silver' },
+  { id: 'trivia-perfect', title: 'Professor’s Pet', desc: 'Answer every question in a Trivia Blitz run correctly.', icon: 'GraduationCap', tier: 'silver' },
+  { id: 'wheel-win', title: 'Clue Hunter', desc: 'Win a round of Wheel of Clues.', icon: 'Disc3', tier: 'bronze' },
+  { id: 'wheel-champion', title: 'King of the Swamp', desc: 'Win a full match of Wheel of Clues.', icon: 'Crown', tier: 'gold' },
+  { id: 'dexle-1', title: 'Word Wizard', desc: 'Solve a Dexle puzzle.', icon: 'CaseSensitive', tier: 'bronze' },
+  { id: 'dexle-3', title: 'Sharp Mind', desc: 'Solve a Dexle puzzle in 3 guesses or fewer.', icon: 'Brain', tier: 'silver' },
+  { id: 'higher-10', title: 'Bigger & Better', desc: 'Reach a 10 streak in Higher or Lower.', icon: 'TrendingUp', tier: 'silver' },
+  { id: 'type-ace', title: 'Type Ace', desc: 'Reach a 10 streak in Type Trainer.', icon: 'Swords', tier: 'silver' },
+  { id: 'sprint-15', title: 'Speed Typist', desc: 'Name 15 Pokémon in one Poké Sprint run.', icon: 'Zap', tier: 'gold' },
+  { id: 'online-crew', title: 'Game Night', desc: 'Play an online game with friends.', icon: 'Globe2', tier: 'silver' },
+  { id: 'dex-100', title: 'Dex Explorer', desc: 'Open 100 different Pokémon in the Pokédex.', icon: 'BookOpen', tier: 'bronze' },
+  { id: 'collector-10', title: 'Talent Scout', desc: 'Favorite 10 different Pokémon.', icon: 'Heart', tier: 'bronze' },
+  { id: 'scholar-50', title: 'Study Buddy', desc: 'Master 50 flashcards.', icon: 'Layers', tier: 'silver' },
+  { id: 'type-encyclopedia', title: 'Every Type Covered', desc: 'View Pokémon of all 18 types in the Pokédex.', icon: 'Palette', tier: 'platinum' },
 ]
 
 export function evaluateAchievements(stats: Stats): string[] {
@@ -308,7 +309,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (!THEMES.some((t) => t.id === merged.theme)) merged.theme = 'midnight'
     return merged
   })
-  const [profile, setProfile] = useState<Profile>(() => loadJson<Profile>('pokearena.profile.v1', DEFAULT_PROFILE))
+  const [profile, setProfile] = useState<Profile>(() => {
+    const loaded = loadJson<Profile>('pokearena.profile.v1', DEFAULT_PROFILE)
+    // Migrate legacy emoji-avatar saves to the icon avatar set.
+    return { ...loaded, avatar: normalizeAvatarId(loaded.avatar) }
+  })
   const [stats, setStatsState] = useState<Stats>(() => loadJson<Stats>('pokearena.stats.v1', DEFAULT_STATS))
   const [newAchievements, setNewAchievements] = useState<AchievementDef[]>([])
   const [tabId] = useState<string>(() => randomId())
@@ -500,7 +505,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const data = JSON.parse(json)
       if (!data || typeof data !== 'object') return false
       if (data.settings) setSettings({ ...DEFAULT_SETTINGS, ...data.settings })
-      if (data.profile) setProfile({ ...profile, ...data.profile })
+      if (data.profile) setProfile({ ...profile, ...data.profile, avatar: normalizeAvatarId(data.profile.avatar ?? profile.avatar) })
       if (data.stats) setStatsState({ ...DEFAULT_STATS, ...data.stats })
       return true
     } catch {

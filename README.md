@@ -34,7 +34,7 @@ Built as a static Vite + React + TypeScript app, so it deploys to Vercel with **
 | **Who's That? Silhouette** | The same game opening directly in silhouette mode with pure-black alpha masks. | Solo + local pass & play | Yes (mixed/silhouette option) |
 | **Secret Pokémon: Wheel of Clues** | Inspired by the video: one secret Pokémon, a wheel of 27 clue categories, each spin adds a clue. Color, egg group, type count, primary type, stats, weight, height, generation, shape, level-up & TM moves, a 5-word Pokédex excerpt, random letter, cry and more. Catch the secret before your rivals; **round winners ban one clue category from the wheel**. | Solo clue hunt + local party (2–8) | Yes |
 | **Trivia Blitz** | Multiple-choice questions generated live from the data: Types, Type Matchups, Stats, Evolution, Pokédex Lore, Games & History, Moves & Abilities, Cries and Silhouettes. 3 difficulty tiers, optional timer, 5–20 questions, full pool filters. | Solo + pass & play | Yes |
-| **Dexle** | Pokémon Wordle. A shared **Daily** puzzle (5–10 letters, changing daily, with emoji share grid) plus **Free Play** at 4–12 letters, six guesses, gradual hints, optional timer, full keyboard. Handles Nidoran♀/♂ and Porygon2 properly. | Yes | — |
+| **Dexle** | Pokémon Wordle. A shared **Daily** puzzle (5–10 letters, changing daily, with a copyable G/Y/- result grid) plus **Free Play** at 4–12 letters, six guesses, gradual hints, optional timer, full keyboard. Handles Nidoran♀/♂ and Porygon2 properly. | Yes | — |
 | **Higher or Lower: Stat Showdown** | Two Pokémon, one hidden stat. 10 stats (HP, Attack, Defense, Sp. Atk, Sp. Def, Speed, Height, Weight, Base EXP, BST) or Random Mix. | Solo + pass & play | — |
 | **Type Trainer** | Drill attack multipliers and weaknesses under **Gen I**, **Gen II–V** or modern rules — including Gen I's Ghost-vs-Psychic bug, mutual Bug/Poison weakness and neutral Ice→Fire. | Solo + pass & play | — |
 | **Poké Sprint** | 30–120 second typing sprint. Name as many unique Pokémon in scope as you can, with optional typeahead and auto-catch. | Solo + party relay | — |
@@ -51,6 +51,9 @@ Create a private 6-character room, share the code or invite link, and everyone t
 - **4+ players?** The host can turn on **Smart Split**: players are partitioned into balanced groups that each share games. Every group then plays its **own simultaneous live session** (Wheel of Clues, Who's That Pokémon? or Trivia Blitz) scoped to its shared games.
 - **Host controls** (live-updating for everyone): scope mode (Common games / Gameless / Host-picked games), Smart Split, game selection, form pool, generation filter, timers, clue categories, catch limits, difficulty, auto-catch and spelling suggestions.
 - **Live lobby chat**, copy code / invite link, host-authoritative state, countdowns synced across devices, automatic next-round timers and host "Next now" / "Spin next clue" controls.
+- **Browse while you wait:** the room lives above the router, so the host and players can click other app tabs (or switch browser tabs) in the lobby without dropping the room. A live room chip stays in the top bar and the sidebar shows the room code. Lobby members are never auto-kicked for being inactive.
+- **Locked once the game starts:** starting a game pulls everyone into the live session automatically, even if they were browsing another tab, and Focus Shield locks every other tab and route for the whole room until the host returns to the lobby.
+- **Game key:** tap the **Game key** button beside any game picker to see every abbreviation (R/B, Sw/Sh, S/V, Z-A, Champs, …) with its full title, year, region and generation — designed for touchscreens where hover tooltips don't exist.
 - Players who join mid-game wait safely and are folded into the next lobby.
 
 Online play needs no backend: rooms use encrypted **MQTT over WebSockets** through public relays (EMQX with automatic HiveMQ fallback). The host's tab is authoritative and keeps the room alive; if it closes, clients detect it and can leave or rejoin. Swap `BROKERS` in `src/online/transport.ts` to use your own broker. Don't share personal information in room chat — room codes are random but public relays are not private servers.
@@ -73,6 +76,17 @@ When any game, trivia run, Dexle, or online session starts, PokéArena raises a 
 - **Compare**: side-by-side stats, abilities, size, game appearances, shiny artwork and swap.
 - **Fun Facts**: 19 data-computed facts plus 8 superlative leaderboards.
 - **Moves & Abilities Library**: searchable 900+ moves and 375 abilities.
+
+### Interface & polish
+- **Crisp icons, zero emojis:** all 18 type icons, 18 trainer avatars, 16 achievement icons and UI controls use Lucide icons. Legacy emoji avatars in saved profiles migrate to the icon set automatically.
+- **True fullscreen:** the **Fullscreen** button in the top bar, mobile bar and game HUD uses the browser Fullscreen API to hide browser chrome completely (and switches to "Exit fullscreen" while active).
+- **Always-visible sliders:** overflowing tab bars (Study Lab, Pokémon detail tabs, move-method tabs) get a custom slider, arrow controls and edge fades that work on touchscreens as well as narrow desktop windows. Scrollbars are restyled app-wide and the scrollbar corner is transparent/tinted so no white square appears where two sliders meet.
+- **Readable silhouettes:** pure-black silhouettes sit inside a soft white radial halo so they stay clearly visible on dark backgrounds (slightly subtler for type-colored silhouettes).
+- **Touch-friendly controls:** responsive layouts, swipeable charts with a mobile scroll hint, large tap targets, no hover-only information.
+
+| Game abbreviations key | Overflowing tab sliders |
+| --- | --- |
+| ![Game abbreviations key](docs/screenshots/game-key.png) | ![Tabs with arrows, edge fades and a custom slider](docs/screenshots/tabs-slider.png) |
 
 ### Trainer profile, progress & settings
 - XP, levels, 16 achievements, favorites, recent activity, trainer-card PNG download (rendered locally on canvas), JSON backup export/import, and progress reset.
@@ -152,6 +166,7 @@ pokearena/
 
 ## Keyboard shortcuts & tips
 - **Ctrl/⌘ + K** — command palette: search every Pokémon or jump to any page.
+- **Fullscreen** — use the Fullscreen button in the top bar, mobile bar or in-game HUD; press Esc to leave browser fullscreen.
 - **Who's That / Wheel / Sprint** — `↑`/`↓` to pick a suggestion, `Enter` to lock in; in auto-catch mode, pause on a correctly spelled name (or click a suggestion) and it submits automatically.
 - **Dexle** — physical keyboard letters/digits, `Enter` submits, `Backspace` deletes; on-screen keyboard includes digits so `PORYGON2` is typeable. `♀`/`♂` count as `F`/`M`.
 - **Flashcards** — `Space` flips, `→` marks Got it, `←` marks Again.

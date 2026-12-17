@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { LockKeyhole, LogOut, ShieldCheck } from 'lucide-react'
 import { useApp } from '../store/AppStore'
 import { Brand } from './Logo'
+import { FullscreenButton } from './FullscreenButton'
 
 /** Claims the cross-tab Focus Shield for as long as the calling game is mounted. */
 export function useFocusLock(gameId: string, title: string) {
@@ -41,6 +42,7 @@ export function GameShell({
         <div className="focus-title">{icon}<span>{title}</span></div>
         <div className="focus-top-meta">
           {meta}
+          <FullscreenButton />
           <span className="shield-pill" title="Encyclopedia, Study and other data pages are locked in every tab until this session ends.">
             <ShieldCheck /> Focus Shield ON
           </span>

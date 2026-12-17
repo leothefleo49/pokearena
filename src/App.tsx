@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Compass, Home } from 'lucide-react'
 import { DataProvider } from './data/DataContext'
 import { AppStoreProvider, useApp } from './store/AppStore'
+import { OnlineProvider, useOnline } from './online/OnlineProvider'
 import { Layout } from './components/Layout'
 import { FocusShield } from './components/GameShell'
 import HomePage from './pages/HomePage'
@@ -13,6 +14,7 @@ import StudyPage from './pages/StudyPage'
 import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import OnlinePage from './online/OnlinePage'
+import { OnlinePlay } from './online/OnlinePlay'
 import WhosThatPage from './games/WhosThat'
 import WheelGamePage from './games/WheelGame'
 import TriviaGamePage from './games/TriviaGame'
@@ -43,12 +45,28 @@ function ScrollToTop() {
 }
 
 function AppRoutes() {
-  const { lock, isLockOwner } = useApp()
+  const { lock, isLockOwner, profile } = useApp()
+  const online = useOnline()
   const location = useLocation()
+  const navigate = useNavigate()
+  const onlinePlaying = !!(online.role && online.room?.phase === 'playing')
+
+  // If a game starts while a player is browsing another app tab in the lobby, bring them back to /online
+  // (after the game ends, the lobby will be waiting there).
+  useEffect(() => {
+    if (onlinePlaying && location.pathname !== '/online') navigate('/online', { replace: true })
+  }, [onlinePlaying, location.pathname, navigate])
 
   // A game is running in another tab: every route in this tab is sealed behind the Focus Shield.
   if (lock && !isLockOwner) {
     return <FocusShield title={lock.title} expiresAt={lock.expiresAt} />
+  }
+
+  // An online game is live in this tab: render the game as a global overlay above the router.
+  // Browser back/forward or sidebar clicks can never unmount the session or drop Focus Shield.
+  // While in the lobby, browsing other app tabs is completely free and the room stays alive.
+  if (onlinePlaying && online.room) {
+    return <OnlinePlay api={online} profile={profile} />
   }
 
   return (
@@ -83,7 +101,9 @@ export default function App() {
     <BrowserRouter>
       <DataProvider>
         <AppStoreProvider>
-          <AppRoutes />
+          <OnlineProvider>
+            <AppRoutes />
+          </OnlineProvider>
         </AppStoreProvider>
       </DataProvider>
     </BrowserRouter>

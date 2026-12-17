@@ -96,8 +96,8 @@
    ========================================================================== */
 .whos-play { display: flex; flex-direction: column; gap: 20px; max-width: 880px; margin: 0 auto; width: 100%; }
 .whos-stage { display: flex; flex-direction: column; align-items: center; }
-.whos-art-wrap { width: min(100%, 440px); height: 340px; display: grid; place-items: center; padding: 6px; }
-.whos-art-wrap img.whos-art { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 28px 34px rgba(0, 0, 0, .36)); }
+.whos-art-wrap { position: relative; width: min(100%, 440px); height: 340px; display: grid; place-items: center; padding: 6px; }
+.whos-art-wrap img.whos-art { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); max-width: none; max-height: none; object-fit: contain; filter: drop-shadow(0 28px 34px rgba(0, 0, 0, .36)); }
 .whos-art-wrap .poke-mask-wrap { width: min(72vw, 350px); height: 310px; }
 .whos-guess { width: 100%; }
 .hint-stack { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
@@ -275,7 +275,13 @@ button.trivia-option:hover:not(:disabled) { border-color: var(--accent); backgro
 .dexle-reveal-art { flex: 0 0 130px; display: grid; place-items: center; }
 .dexle-reveal-art .reveal-art { width: 130px; height: 130px; max-height: 130px; }
 .dexle-share-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.dexle-share-preview { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 17px; line-height: 1.35; letter-spacing: 1px; text-align: center; }
+.dexle-share-preview { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.share-row { display: flex; gap: 4px; }
+.share-cell { width: 18px; height: 18px; border-radius: 5px; display: block; background: #3b445b; }
+.share-cell.correct { background: #22c55e; }
+.share-cell.present { background: #eab308; }
+.share-cell.absent { background: #3b445b; }
+[data-theme='daylight'] .share-cell.absent { background: #8591a8; }
 
 /* ==========================================================================
    Higher or Lower
@@ -340,7 +346,9 @@ button.tt-option:hover:not(:disabled) { border-color: var(--accent); background:
 .tt-option.dim { opacity: .45; }
 .tt-opt-mult { font-family: var(--font-display); font-weight: 800; font-size: 25px; letter-spacing: -0.02em; }
 .tt-opt-type { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--type-main); }
+.tt-opt-type svg { color: var(--type-main); flex: 0 0 auto; }
 [data-theme='daylight'] .tt-opt-type { color: var(--type-deep); }
+[data-theme='daylight'] .tt-opt-type svg { color: var(--type-deep); }
 .tt-side { display: flex; flex-direction: column; gap: 14px; }
 .tt-chart-mini { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
 .tt-chart-mini .type-dot { width: 12px; height: 12px; box-shadow: none; }

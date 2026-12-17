@@ -7,7 +7,9 @@ import { useData } from '../data/DataContext'
 import { useApp } from '../store/AppStore'
 import { PokemonImage } from '../components/PokemonImage'
 import { TypeBadge, typeVars } from '../components/TypeBadge'
-import { GENERATIONS, TYPE_ICONS, TYPE_LIST } from '../lib/constants'
+import { GENERATIONS, TYPE_LIST } from '../lib/constants'
+import { TypeIcon } from '../components/icons'
+import { GameKeyButton } from '../components/GameKey'
 import { genRoman, normalizeName, padDex } from '../lib/pokemon'
 import { PageFooter } from '../components/Layout'
 import type { FormMode, SpecialFilter } from '../data/types'
@@ -177,7 +179,7 @@ export default function DexPage() {
             <div className="chips">
               {TYPE_LIST.map((t) => (
                 <button key={t} className={`chip chip-ty ${types.includes(t) ? 'active' : ''}`} style={typeVars(t)} onClick={() => setTypes(toggle(types, t))}>
-                  <span aria-hidden="true">{TYPE_ICONS[t]}</span>{t}
+                  <TypeIcon type={t} size={14} />{t}
                 </button>
               ))}
             </div>
@@ -185,7 +187,8 @@ export default function DexPage() {
           <div className="pool-section">
             <div className="pool-label">
               <span><Gamepad2 /> Games (regional Pokédex availability)</span>
-              <div className="row" style={{ gap: 10 }}>
+              <div className="row wrap" style={{ gap: 10 }}>
+                <GameKeyButton games={core.games} />
                 {games.length > 1 && (
                   <button className="pool-reset" onClick={() => setMatchAllGames((v) => !v)}>{matchAllGames ? 'Available in all selected' : 'Available in any selected'}</button>
                 )}
@@ -194,7 +197,7 @@ export default function DexPage() {
             </div>
             <div className="chips">
               {core.games.map((g) => (
-                <button key={g.id} className={`chip chip-game ${games.includes(g.id) ? 'active' : ''}`} style={{ ['--game-color' as string]: g.color }} onClick={() => setGames(toggle(games, g.id))} title={g.name}>
+                <button key={g.id} className={`chip chip-game ${games.includes(g.id) ? 'active' : ''}`} style={{ ['--game-color' as string]: g.color }} onClick={() => setGames(toggle(games, g.id))} title={`${g.abbr} — ${g.name}`} aria-label={`${g.abbr} — ${g.name}`}>
                   {g.abbr}
                 </button>
               ))}

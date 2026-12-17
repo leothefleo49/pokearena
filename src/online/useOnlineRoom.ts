@@ -271,6 +271,33 @@ export function useOnlineRoom(profile: Profile): OnlineRoomApi {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role, code])
 
+  // Browser tab switches throttle timers, so refresh presence/state immediately whenever this tab
+  // becomes visible or focused again. This keeps lobby rooms alive across tab switches.
+  useEffect(() => {
+    const wake = () => {
+      if (document.visibilityState === 'hidden') return
+      const t = transportRef.current
+      const r = roleRef.current
+      if (!t || !r) return
+      lastRecvRef.current = Date.now()
+      if (r === 'host') {
+        const hr = hostRoomRef.current
+        if (hr) t.publish({ type: 'state', payload: { state: toPublicState(hr, Date.now()) } })
+      } else {
+        t.publish({ type: 'ping', payload: {} })
+        if (!joinedOnceRef.current) t.publish({ type: 'join', payload: { name: netProfileRef.current.name, avatar: netProfileRef.current.avatar, games: myGamesRef.current } })
+      }
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('focus', wake)
+    window.addEventListener('online', wake)
+    return () => {
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('focus', wake)
+      window.removeEventListener('online', wake)
+    }
+  }, [])
+
   // When a client has joined, keep their selected game library synced with the host copy.
   useEffect(() => {
     if (role !== 'client' || !clientRoom || !transportRef.current) return

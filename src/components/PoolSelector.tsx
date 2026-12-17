@@ -1,8 +1,10 @@
 import { Check, Dices, Filter, Gamepad2, Globe2, Layers, Sparkles, Users } from 'lucide-react'
 import type { PoolFilter, SpecialFilter } from '../data/types'
-import { GENERATIONS, TYPE_COLORS, TYPE_ICONS, TYPE_LIST } from '../lib/constants'
+import { GENERATIONS, TYPE_COLORS, TYPE_LIST } from '../lib/constants'
 import type { GameInfo } from '../data/types'
 import { typeVars } from './TypeBadge'
+import { TypeIcon } from './icons'
+import { GameKeyButton } from './GameKey'
 
 const SPECIAL_OPTIONS: { value: SpecialFilter; label: string }[] = [
   { value: 'any', label: 'Any Pokémon' },
@@ -71,7 +73,7 @@ export function PoolSelector({
         <div className="chips">
           {TYPE_LIST.map((t) => (
             <button key={t} type="button" className={`chip chip-ty ${filter.types.includes(t) ? 'active' : ''}`} style={typeVars(t)} onClick={() => toggleType(t)}>
-              <span aria-hidden="true">{TYPE_ICONS[t]}</span>{t}
+              <TypeIcon type={t} size={13} />{t}
               {filter.types.includes(t) && <Check size={12} />}
             </button>
           ))}
@@ -82,7 +84,8 @@ export function PoolSelector({
         <div className="pool-section">
           <div className="pool-label">
             <span><Gamepad2 /> Games</span>
-            <div className="row" style={{ gap: 10 }}>
+            <div className="row wrap" style={{ gap: 10 }}>
+              <GameKeyButton games={games} />
               {filter.games.length > 1 && (
                 <button className="pool-reset" onClick={() => patch({ matchAllGames: !filter.matchAllGames })}>
                   {filter.matchAllGames ? 'In all selected' : 'In any selected'}
@@ -93,7 +96,7 @@ export function PoolSelector({
           </div>
           <div className="chips">
             {games.map((g) => (
-              <button key={g.id} type="button" className={`chip chip-game ${filter.games.includes(g.id) ? 'active' : ''}`} style={{ ['--game-color' as string]: g.color }} onClick={() => toggleGame(g.id)} title={`${g.name} · ${g.region}`}>
+              <button key={g.id} type="button" className={`chip chip-game ${filter.games.includes(g.id) ? 'active' : ''}`} style={{ ['--game-color' as string]: g.color }} onClick={() => toggleGame(g.id)} title={`${g.abbr} — ${g.name} · ${g.region}`} aria-label={`${g.abbr} — ${g.name}`}>
                 {g.abbr}
               </button>
             ))}

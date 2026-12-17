@@ -8,6 +8,7 @@ import { useData } from '../data/DataContext'
 import { useApp, ACHIEVEMENTS } from '../store/AppStore'
 import { PokemonImage } from '../components/PokemonImage'
 import { TypeBadge } from '../components/TypeBadge'
+import { AvatarGlyph } from '../components/icons'
 import { PageFooter } from '../components/Layout'
 import { GENERATIONS } from '../lib/constants'
 import { buildFacts, featuredPokemon } from '../lib/facts'
@@ -170,7 +171,7 @@ export default function HomePage() {
             <Link to="/profile" className="link-more">Profile <ArrowRight /></Link>
           </div>
           <div className="row" style={{ gap: 12 }}>
-            <div className="side-avatar" style={{ width: 52, height: 52, fontSize: 27, borderRadius: 16 }}>{profile.avatar}</div>
+            <div className="side-avatar" style={{ width: 52, height: 52, borderRadius: 16 }}><AvatarGlyph id={profile.avatar} size={27} /></div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18 }}>{profile.name || 'Trainer'}</div>
               <div className="muted" style={{ fontSize: 12 }}>Level {level} · {xp.toLocaleString()} XP</div>

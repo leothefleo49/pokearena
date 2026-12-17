@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
-import { TYPE_COLORS, TYPE_ICONS } from '../lib/constants'
+import { TYPE_COLORS } from '../lib/constants'
+import { TypeIcon } from './icons'
 
 export function typeVars(type: string): CSSProperties {
   const c = TYPE_COLORS[type] || TYPE_COLORS.normal
@@ -14,7 +15,7 @@ export function typeVars(type: string): CSSProperties {
 export function TypeBadge({ type, size = 'md', noIcon = false }: { type: string; size?: 'sm' | 'md' | 'lg'; noIcon?: boolean }) {
   return (
     <span className={`type-badge ${size === 'sm' ? 'sm' : size === 'lg' ? 'lg' : ''}`} style={typeVars(type)}>
-      {!noIcon && <em aria-hidden="true">{TYPE_ICONS[type] || '✦'}</em>}
+      {!noIcon && <TypeIcon type={type} className="type-ico" strokeWidth={2.5} />}
       {type}
     </span>
   )
