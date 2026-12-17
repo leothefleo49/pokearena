@@ -147,8 +147,7 @@ pokearena/
 │  ├─ pages/                    # Home, Dex, Detail, Games, Study, Profile, Settings
 │  ├─ store/                    # Persisted settings/profile/stats/achievements + Focus Shield lock
 │  └─ styles/                   # index.css (foundation/themes), pages.css, games.css
-├─ vercel.json                  # SPA fallback + cache headers
-└─ .github/workflows/ci.yml     # Typecheck + build on push/PR
+└─ vercel.json                  # Vite preset, SPA fallback + cache headers
 ```
 
 ## Keyboard shortcuts & tips
