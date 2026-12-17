@@ -209,12 +209,26 @@
 .clue-hero-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--clue-color); }
 .clue-hero-value { font-family: var(--font-display); font-weight: 800; font-size: clamp(22px, 2.8vw, 34px); letter-spacing: -0.03em; line-height: 1.15; margin-top: 3px; word-break: break-word; }
 .clue-hero-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
-.clue-history { display: flex; flex-direction: column; }
-.clue-history-row { display: flex; align-items: center; gap: 9px; padding: 7px 4px; border-bottom: 1px dashed var(--border); font-size: 12.5px; }
+.memory-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; font-size: 12px; line-height: 1.45; }
+.memory-bar > svg { flex: 0 0 15px; }
+.memory-bar > span { flex: 1; min-width: 180px; color: var(--text-2); }
+.memory-bar strong { color: var(--text); }
+.memory-bar.on { background: color-mix(in srgb, var(--warn) 9%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
+.memory-bar.on > svg { color: var(--warn); }
+.memory-bar.off { background: rgba(var(--accent-rgb), .07); border: 1px solid rgba(var(--accent-rgb), .24); }
+.memory-bar.off > svg { color: var(--accent); }
+.memory-bar .btn { flex: 0 0 auto; }
+.clue-history { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 13px; padding: 4px 10px 6px; background: var(--surface-2); }
+.clue-history-head { display: flex; align-items: center; gap: 6px; padding: 7px 2px 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+.clue-history-head svg { color: var(--accent); flex: 0 0 13px; }
+.clue-history-head .pill { margin-left: auto; padding: 1px 7px; font-size: 10px; letter-spacing: 0; }
+.clue-history-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 2px; border-bottom: 1px dashed var(--border); font-size: 12.5px; line-height: 1.4; }
 .clue-history-row:last-child { border-bottom: 0; }
+.clue-history-num { flex: 0 0 46px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding-top: 6px; white-space: nowrap; }
 .clue-history-icon { width: 25px; height: 25px; border-radius: 8px; background: color-mix(in srgb, var(--clue-color) 16%, transparent); color: var(--clue-color); display: grid; place-items: center; flex: 0 0 25px; }
-.clue-history-label { color: var(--muted); flex: 0 0 auto; }
-.clue-history-value { margin-left: auto; text-align: right; font-weight: 600; font-size: 12.5px; }
+.clue-history-label { color: var(--muted); flex: 0 1 auto; padding-top: 3px; }
+.clue-history-value { margin-left: auto; text-align: right; font-weight: 600; font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; padding-top: 3px; }
+.clue-history-value small { font-weight: 500; color: var(--muted); font-size: 11px; }
 .clue-board-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; line-height: 1.4; flex-wrap: wrap; }
 .clue-board-foot > span { display: inline-flex; align-items: center; gap: 6px; }
 .wheel-roundover { display: flex; flex-direction: column; gap: 4px; }

@@ -47,7 +47,7 @@ const SPRINT_PRESETS: SprintPresetDef[] = [
   },
   {
     id: 'party', title: 'Party relay', icon: <Users size={17} />,
-    desc: '2–8 players take turns · 60 seconds each · suggestions on · all Pokémon',
+    desc: '2–32 players take turns · 60 seconds each · suggestions on · all Pokémon',
     apply: { playMode: 'pass', duration: 60, allowSuggestions: true },
   },
   {
@@ -235,7 +235,7 @@ export default function SprintGamePage() {
               </div>
               {config.playMode === 'pass' && (
                 <div className="mt-2">
-                  <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={8} />
+                  <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={32} />
                 </div>
               )}
               <div className="mt-2">

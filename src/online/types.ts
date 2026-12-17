@@ -13,6 +13,8 @@ export interface OnlineWheelConfig {
   clueTimer: number // 0 = off
   clues: ClueCategoryId[]
   allowSuggestions: boolean
+  /** ON (default) = only the newest clue is shown during a round; OFF = every previous clue stays visible. */
+  memoryMode: boolean
 }
 
 export interface OnlineWhosConfig {
@@ -92,6 +94,7 @@ export interface WheelPublicSession {
   catchLimit: number
   clueTimer: number
   allowSuggestions: boolean
+  memoryMode: boolean
   scores: Record<string, number>
   activePlayerIds: string[]
   catchesLeft: Record<string, number>

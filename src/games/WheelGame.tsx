@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowRight, Ban, Check, ChevronDown, ChevronUp, Disc3, Eye, Gamepad2, Lightbulb, Play, RotateCcw, Settings2, Sparkles,
+  ArrowRight, Ban, Brain, Check, ChevronDown, ChevronUp, Disc3, Eye, Gamepad2, Lightbulb, ListChecks, Play, RotateCcw, Settings2, Sparkles,
   Target, Timer, Trophy, Users, Volume2, X, Zap,
 } from 'lucide-react'
 import type { Pokemon, PoolFilter } from '../data/types'
@@ -34,6 +34,8 @@ interface WheelConfig {
   filter: PoolFilter
   enabledClues: ClueCategoryId[]
   allowSuggestions: boolean
+  /** ON (default) = only the newest clue is shown during a round; OFF = every previous clue stays visible. */
+  memoryMode: boolean
 }
 
 interface WheelPresetDef {
@@ -52,7 +54,7 @@ const WHEEL_PRESETS: WheelPresetDef[] = [
   },
   {
     id: 'party', title: 'Party showdown', icon: <Users size={17} />,
-    desc: '2–8 players on one screen · first to 5 · 2 catches per round · manual spins · classic categories',
+    desc: '2–32 players on one screen · first to 5 · 2 catches per round · manual spins · classic categories',
     apply: { playMode: 'local', targetPoints: 5, catchLimit: 2, timer: false, clueTime: 45, enabledClues: [...DEFAULT_CLUE_IDS], allowSuggestions: false },
   },
   {
@@ -98,6 +100,7 @@ export default function WheelGamePage() {
     filter: { ...DEFAULT_POOL_FILTER },
     enabledClues: [...DEFAULT_CLUE_IDS],
     allowSuggestions: false,
+    memoryMode: true,
   }
   const [config, setConfig] = useLocalState<WheelConfig>('pokearena.wheel.config.v3', defaultConfig)
   const patch = (p: Partial<WheelConfig>) => setConfig((c) => ({ ...c, ...p }))
@@ -423,9 +426,20 @@ export default function WheelGamePage() {
               </div>
               {config.playMode === 'local' && (
                 <div className="mt-2">
-                  <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={8} />
+                  <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={32} />
                 </div>
               )}
+              <div className="mt-2">
+                <ToggleRow
+                  checked={config.memoryMode}
+                  onChange={(v) => patch({ memoryMode: v })}
+                  title={config.memoryMode ? 'Memory mode: ON (default)' : 'Memory mode: OFF'}
+                  desc={config.memoryMode
+                    ? 'Only the newest clue stays on screen during a round — earlier clues are hidden, so you have to remember them. Turn off to show every previous clue.'
+                    : 'Every previous clue stays visible in a clear numbered list during the round, so nobody has to remember earlier clues.'}
+                  icon={<Brain size={15} />}
+                />
+              </div>
               <div className="config-grid-2 mt-2">
                 <div>
                   <div className="field-label"><Trophy size={13} /> Points to win</div>
@@ -516,7 +530,7 @@ export default function WheelGamePage() {
                 </div>
               ) : (
                 <div className="field-help" style={{ marginTop: 10 }}>
-                  Using {activePreset ? `“${activePreset.title}”` : 'custom rules'}: {config.enabledClues.length} clue categories, {config.timer ? `a new clue every ${config.clueTime}s` : 'manual clue spins'}, suggestions {config.allowSuggestions ? 'on' : 'off'}, pool of {pool.length.toLocaleString()} Pokémon. Open this panel to change any of them.
+                  Using {activePreset ? `“${activePreset.title}”` : 'custom rules'}: {config.enabledClues.length} clue categories, memory mode {config.memoryMode ? 'on (newest clue only)' : 'off (all clues shown)'}, {config.timer ? `a new clue every ${config.clueTime}s` : 'manual clue spins'}, suggestions {config.allowSuggestions ? 'on' : 'off'}, pool of {pool.length.toLocaleString()} Pokémon. Open this panel to change any of them.
                 </div>
               )}
             </section>
@@ -533,8 +547,8 @@ export default function WheelGamePage() {
                 <strong>Rules right now</strong>
                 <p>
                   {config.playMode === 'solo'
-                    ? `Solo clue hunt. You get ${config.catchLimit >= 99 ? 'unlimited catches' : `${config.catchLimit} catch${config.catchLimit === 1 ? '' : 'es'} per round`}; running out reveals the round. First to ${config.targetPoints} point${config.targetPoints === 1 ? '' : 's'} wins, and each round winner bans a clue category.`
-                    : `Local party of ${players.length} on one screen. ${config.catchLimit >= 99 ? 'Unlimited catches' : `${config.catchLimit} catch${config.catchLimit === 1 ? '' : 'es'} per player per round`}; when everyone is out the round reveals. First to ${config.targetPoints} win${config.targetPoints === 1 ? 's' : ''}, and round winners ban a clue category.`}
+                    ? `Solo clue hunt. You get ${config.catchLimit >= 99 ? 'unlimited catches' : `${config.catchLimit} catch${config.catchLimit === 1 ? '' : 'es'} per round`}; running out reveals the round. First to ${config.targetPoints} point${config.targetPoints === 1 ? '' : 's'} wins, and each round winner bans a clue category. ${config.memoryMode ? 'Memory mode is ON — only the newest clue stays visible.' : 'Memory mode is OFF — every previous clue stays visible in a numbered list.'}`
+                    : `Local party of ${players.length} on one screen. ${config.catchLimit >= 99 ? 'Unlimited catches' : `${config.catchLimit} catch${config.catchLimit === 1 ? '' : 'es'} per player per round`}; when everyone is out the round reveals. First to ${config.targetPoints} win${config.targetPoints === 1 ? 's' : ''}, and round winners ban a clue category. ${config.memoryMode ? 'Memory mode is ON — only the newest clue stays visible.' : 'Memory mode is OFF — every previous clue stays visible in a numbered list.'}`}
                 </p>
               </div>
               <div className="summary-list">
@@ -543,6 +557,7 @@ export default function WheelGamePage() {
                 <div><span>Target</span><strong>{config.targetPoints} {config.targetPoints === 1 ? 'point' : 'points'}</strong></div>
                 <div><span>Catches</span><strong>{config.catchLimit >= 99 ? 'Unlimited' : config.catchLimit === 1 ? '1 · sudden death' : config.catchLimit} per round</strong></div>
                 <div><span>Wheel</span><strong>{config.enabledClues.length} clue categories</strong></div>
+                <div><span>Clue display</span><strong>{config.memoryMode ? 'Memory mode — newest clue only' : 'Memory mode off — all clues shown'}</strong></div>
                 <div><span>Clue timer</span><strong>{config.timer ? `${config.clueTime}s per clue` : 'Off (spin manually)'}</strong></div>
                 <div><span>Suggestions</span><strong>{config.allowSuggestions ? 'On — fill only' : 'Off'}</strong></div>
                 <div><span>Submitting</span><strong>Enter or Catch it</strong></div>
@@ -704,7 +719,12 @@ export default function WheelGamePage() {
                 {phase === 'active' && (
                   <>
                     {revealed.length > 0 && (
-                      <ClueStack clues={revealed} secretCryId={secret?.id} />
+                      <ClueStack
+                        clues={revealed}
+                        secretCryId={secret?.id}
+                        memoryMode={config.memoryMode}
+                        onToggleMemory={() => patch({ memoryMode: !config.memoryMode })}
+                      />
                     )}
 
                     <div className="card card-pad wheel-guess-card">
@@ -837,7 +857,7 @@ function ClueWheel({ segments, rotation, spinning, used }: { segments: ClueCateg
 /* Clue stack + round over                                             */
 /* ------------------------------------------------------------------ */
 
-function ClueStack({ clues, secretCryId }: { clues: RevealedClue[]; secretCryId?: number }) {
+function ClueStack({ clues, secretCryId, memoryMode, onToggleMemory }: { clues: RevealedClue[]; secretCryId?: number; memoryMode: boolean; onToggleMemory: () => void }) {
   const { settings } = useApp()
   const latest = clues[clues.length - 1]
   const older = clues.slice(0, -1)
@@ -855,22 +875,35 @@ function ClueStack({ clues, secretCryId }: { clues: RevealedClue[]; secretCryId?
           <button className="btn btn-secondary" onClick={() => playCry(latest.audioId as number, settings, { force: false })}><Volume2 /> Play cry</button>
         )}
       </div>
-      {older.length > 0 && (
+      <div className={`memory-bar ${memoryMode ? 'on' : 'off'}`}>
+        {memoryMode ? <Brain size={15} /> : <ListChecks size={15} />}
+        <span>
+          {memoryMode
+            ? <><strong>Memory mode is ON</strong> — only the newest clue is shown{older.length > 0 ? `; ${older.length} earlier clue${older.length === 1 ? '' : 's'} hidden` : ''}. Turn it off to keep every previous clue on screen.</>
+            : <><strong>Memory mode is OFF</strong> — all {clues.length} clue{clues.length === 1 ? '' : 's'} {clues.length === 1 ? 'stays' : 'stay'} visible{older.length > 0 ? '; previous clues are listed below' : ''}.</>}
+        </span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onToggleMemory}>
+          {memoryMode ? <><ListChecks size={13} /> Show all previous clues</> : <><Brain size={13} /> Turn memory mode on</>}
+        </button>
+      </div>
+      {!memoryMode && older.length > 0 && (
         <div className="clue-history">
+          <div className="clue-history-head"><ListChecks size={13} /> All previous clues <span className="pill">{older.length}</span></div>
           {older.map((c, i) => {
             const d = CLUE_BY_ID[c.cat]
             return (
               <div className="clue-history-row" key={`${c.cat}-${i}`}>
+                <span className="clue-history-num">Clue {i + 1}</span>
                 <span className="clue-history-icon" style={{ ['--clue-color' as string]: d.color }}><ClueIcon name={c.icon} size={14} /></span>
                 <span className="clue-history-label">{c.label}</span>
-                <strong className="clue-history-value">{c.value}</strong>
+                <strong className="clue-history-value">{c.value}{c.sub ? <small> · {c.sub}</small> : null}</strong>
               </div>
             )
           })}
         </div>
       )}
       <div className="clue-board-foot">
-        <span className="muted"><Lightbulb size={13} /> Each spin adds one more clue. Combine them all to name the secret Pokémon.</span>
+        <span className="muted"><Lightbulb size={13} /> Each spin adds one more clue. {memoryMode ? 'Remember earlier clues — or switch memory mode off to show them all.' : 'All clues stay on the board until someone catches the secret.'}</span>
         {secretCryId && clues.some((c) => c.cat === 'cry') && (
           <button className="btn btn-ghost btn-sm" onClick={() => playCry(secretCryId, settings)}><Volume2 /> Replay cry</button>
         )}

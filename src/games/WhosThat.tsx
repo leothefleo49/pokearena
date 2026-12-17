@@ -78,7 +78,7 @@ const WHOS_PRESETS: WhosPresetDef[] = [
   {
     id: 'party',
     title: 'Party pass & play',
-    desc: '2–8 players take turns · mixed Original + type-colored silhouettes · 5 rounds each · no timer',
+    desc: '2–32 players take turns · mixed Original + type-colored silhouettes · 5 rounds each · no timer',
     icon: <Users size={17} />,
     apply: { playMode: 'pass', mode: 'mixed', silhouetteTint: true, imageStyle: 'art', rounds: 5, timer: false, timeLimit: 20, hintsEnabled: true, hintCats: PRESET_HINTS, allowSuggestions: true },
   },
@@ -387,7 +387,7 @@ export default function WhosThatPage() {
               </div>
               {config.playMode === 'pass' && (
                 <div className="mt-2">
-                  <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={8} />
+                  <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={32} />
                 </div>
               )}
 

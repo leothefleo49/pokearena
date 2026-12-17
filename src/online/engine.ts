@@ -51,6 +51,7 @@ export function defaultOnlineSettings(): OnlineSettings {
       clueTimer: 0,
       clues: [...DEFAULT_CLUE_IDS],
       allowSuggestions: false,
+      memoryMode: true,
     },
     whos: {
       rounds: 5,
@@ -93,6 +94,7 @@ export function sanitizeSettings(input: OnlineSettings, data: EngineData): Onlin
       clueTimer: clampInt(w.clueTimer, 0, 3600, 0),
       clues: clues.length ? clues : [...DEFAULT_CLUE_IDS],
       allowSuggestions: !!w.allowSuggestions,
+      memoryMode: w.memoryMode !== false,
     },
     whos: {
       rounds: clampInt(wh.rounds, 3, 20, 5),
@@ -320,7 +322,7 @@ function wheelStartRound(
     round: prev ? prev.public.round + 1 : 1,
     status: 'active', finished: false, winnerIds: [],
     targetPoints: cfg.targetPoints, catchLimit: cfg.catchLimit, clueTimer: cfg.clueTimer,
-    allowSuggestions: cfg.allowSuggestions,
+    allowSuggestions: cfg.allowSuggestions, memoryMode: cfg.memoryMode,
     scores: prev ? { ...prev.public.scores } : zeroScores(ids),
     activePlayerIds: [...ids], catchesLeft,
     clues: [], lastClueAt: now,
@@ -403,7 +405,7 @@ function settingsFromWheel(hs: WheelHostSession): OnlineSettings {
     ...d,
     wheel: {
       targetPoints: p.targetPoints, catchLimit: p.catchLimit, clueTimer: p.clueTimer, clues: hs.enabledClues,
-      allowSuggestions: p.allowSuggestions,
+      allowSuggestions: p.allowSuggestions, memoryMode: p.memoryMode !== false,
     },
   }
 }
@@ -740,13 +742,25 @@ export function hostHandleMessage(room: HostRoomState, msg: WireMessage, data: E
     } else if (isWheelSession(session) && kind === 'wheel_spin') {
       // Either player may ask the wheel for another clue so nobody ever has to sit and wait.
       updated = spinWheelNext(session, group, data, now)
+    } else if (isWheelSession(session) && kind === 'wheel_memory') {
+      // Host-only live switch between memory mode and full clue history.
+      if (player.id === room.hostId) {
+        const memoryMode = payload.enabled !== undefined ? !!payload.enabled : !session.public.memoryMode
+        if (memoryMode !== session.public.memoryMode) {
+          updated = { ...session, public: { ...session.public, memoryMode } }
+        }
+      }
     } else if (isWhosSession(session) && kind === 'whos_guess') {
       updated = whosApplyGuess(session, group, player.id, String(payload.text || ''), now)
     } else if (isTriviaSession(session) && kind === 'trivia_answer') {
       updated = triviaApplyAnswer(session, group, player.id, payload, now)
     }
     if (updated === session) return { ...room, presence }
-    return { ...room, presence, sessions: { ...room.sessions, [group.id]: updated }, version: room.version + 1, updatedAt: now }
+    // Keep the lobby setting in sync when the host flips memory mode during a Wheel round.
+    const settings = isWheelSession(updated) && kind === 'wheel_memory' && player.id === room.hostId
+      ? { ...room.settings, wheel: { ...room.settings.wheel, memoryMode: updated.public.memoryMode } }
+      : room.settings
+    return { ...room, presence, settings, sessions: { ...room.sessions, [group.id]: updated }, version: room.version + 1, updatedAt: now }
   }
 
   return { ...room, presence }
@@ -768,8 +782,10 @@ export function hostSetSettings(room: HostRoomState, settings: OnlineSettings, d
 
 export function hostStartGame(room: HostRoomState, data: EngineData, now: number): HostRoomState {
   if (room.phase !== 'lobby') return room
-  if (room.players.length < 2) return room
   const settings = sanitizeSettings(room.settings, data)
+  // Wheel of Clues can be played solo online; Who's That? and Trivia need at least two players.
+  const minPlayers = settings.gameType === 'wheel' ? 1 : 2
+  if (room.players.length < minPlayers) return room
   const groups = computeGroups(room.players, settings)
   const sessions: Record<string, HostSession> = {}
   for (const g of groups) {

@@ -65,7 +65,7 @@ const TRIVIA_PRESETS: TriviaPresetDef[] = [
   },
   {
     id: 'party', title: 'Party pass & play', icon: <Users size={17} />,
-    desc: '2–6 players take turns · 5 questions each · mixed difficulty · 20s timer',
+    desc: '2–32 players take turns · 5 questions each · mixed difficulty · 20s timer',
     apply: { playMode: 'pass', count: 5, difficulty: 'challenger', timer: true, timeLimit: 20, categories: [...ALL_TRIVIA_CATS] },
   },
 ]
@@ -285,7 +285,7 @@ export default function TriviaGamePage() {
               </div>
               {config.playMode === 'pass' && (
                 <div className="mt-2">
-                  <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={6} />
+                  <PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={32} />
                 </div>
               )}
               <div className="config-grid-2 mt-2">

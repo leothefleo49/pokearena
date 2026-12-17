@@ -43,8 +43,8 @@ export default function GamesPage() {
     },
     {
       to: '/play/wheel', eyebrow: 'From the video', title: 'Secret Pokémon: Wheel of Clues', badge: '27 clue types',
-      desc: 'One secret Pokémon, one wheel of clue categories. Spin for its color, egg group, weight, a level-up move, a 5-word Pokédex excerpt, a random letter, its cry and more. Winner bans a category from the wheel.',
-      bullets: ['Color, egg group, types, stats, moves, cry, dex snippet, letter…', 'Winner removes one clue category for future rounds', 'Solo clue hunt or local party · catch limits & timers'],
+      desc: 'One secret Pokémon, one wheel of clue categories. Spin for its color, egg group, weight, a level-up move, a 5-word Pokédex excerpt, a random letter, its cry and more. Winner bans a category from the wheel. Memory mode is ON by default — turn it off to keep every previous clue visible in a numbered list.',
+      bullets: ['Color, egg group, types, stats, moves, cry, dex snippet, letter…', 'Memory mode ON/OFF — show all previous clues clearly whenever you want', 'Solo or local party up to 32 · online solo or with friends'],
       tags: [{ label: 'Deduction', icon: <Disc3 size={12} /> }, { label: 'Local party', icon: <Users size={12} /> }, { label: '27 clue types', icon: <Sparkles size={12} /> }],
       icon: <Disc3 />, tone: '#c084fc', artId: 720, artTypes: ['psychic', 'ghost'],
     },
@@ -65,7 +65,7 @@ export default function GamesPage() {
     {
       to: '/play/higher-lower', eyebrow: 'Stat party', title: 'Higher or Lower: Stat Showdown', badge: '10 stats + random',
       desc: 'Two Pokémon. One number. Pick the one with the higher Speed, Attack, HP, Weight, Height, Base Stat Total — or let the stat randomise every round. Sneaky stat revision with friends.',
-      bullets: ['10 stats plus Random Mix', 'Ties skipped · speed bonuses · review every matchup', 'Solo run or local pass & play up to 8'],
+      bullets: ['10 stats plus Random Mix', 'Ties skipped · speed bonuses · review every matchup', 'Solo run or local pass & play up to 32 players'],
       tags: [{ label: 'Comparison', icon: <TrendingUp size={12} /> }, { label: 'Solo / party', icon: <Users size={12} /> }, { label: 'Optional timer', icon: <Timer size={12} /> }],
       icon: <TrendingUp />, tone: '#fb923c', artId: 312, artTypes: ['electric'],
     },

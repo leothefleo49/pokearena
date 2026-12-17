@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowRight, Ban, BookOpen, Check, CircleHelp, Clock, Crown, Disc3, Eye, EyeOff, Gamepad2, Globe2, Info, Layers,
-  Lightbulb, Loader2, LogOut, Play, RotateCcw, ShieldAlert, Sparkles, Target, Timer, Trophy, Users, Volume2, Wifi, WifiOff, X, Zap,
+  ArrowRight, Ban, BookOpen, Brain, Check, CircleHelp, Clock, Crown, Disc3, Eye, EyeOff, Gamepad2, Globe2, Info, Layers,
+  Lightbulb, ListChecks, Loader2, LogOut, Play, RotateCcw, ShieldAlert, Sparkles, Target, Timer, Trophy, Users, Volume2, Wifi, WifiOff, X, Zap,
 } from 'lucide-react'
 import type { CoreData, DetailsData, Pokemon } from '../data/types'
 import { useData } from '../data/DataContext'
@@ -233,12 +233,21 @@ function TimeBar({ remainingMs, totalMs, label, hint }: { remainingMs: number; t
   )
 }
 
-function ClueBoardOnline({ clues, onPlayCry }: { clues: RevealedClue[]; onPlayCry: (id: number) => void }) {
+function ClueBoardOnline({
+  clues, memoryMode, onToggleMemory, onPlayCry,
+}: {
+  clues: RevealedClue[]
+  memoryMode: boolean
+  /** Provided to the host only — lets them flip memory mode live during the round. */
+  onToggleMemory?: () => void
+  onPlayCry: (id: number) => void
+}) {
   const { settings } = useApp()
   const latest = clues[clues.length - 1]
   if (!latest) return null
   const def = CLUE_BY_ID[latest.cat]
   const older = clues.slice(0, -1)
+  const memory = memoryMode !== false
   return (
     <div className="card card-pad clue-board">
       <div className="clue-hero" style={{ ['--clue-color' as string]: def.color }}>
@@ -252,15 +261,30 @@ function ClueBoardOnline({ clues, onPlayCry }: { clues: RevealedClue[]; onPlayCr
           <button className="btn btn-secondary" onClick={() => { playCry(latest.audioId as number, settings); onPlayCry(latest.audioId as number) }}><Volume2 /> Play cry</button>
         )}
       </div>
-      {older.length > 0 && (
+      <div className={`memory-bar ${memory ? 'on' : 'off'}`}>
+        {memory ? <Brain size={15} /> : <ListChecks size={15} />}
+        <span>
+          {memory
+            ? <><strong>Memory mode is ON</strong> — only the newest clue is shown{older.length > 0 ? `; ${older.length} earlier clue${older.length === 1 ? '' : 's'} hidden` : ''}. {onToggleMemory ? 'Turn it off to keep every previous clue on screen.' : 'The host can turn it off to show every previous clue.'}</>
+            : <><strong>Memory mode is OFF</strong> — all {clues.length} clue{clues.length === 1 ? '' : 's'} {clues.length === 1 ? 'stays' : 'stay'} visible{older.length > 0 ? '; previous clues are listed below' : ''}.</>}
+        </span>
+        {onToggleMemory && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onToggleMemory}>
+            {memory ? <><ListChecks size={13} /> Show all previous clues</> : <><Brain size={13} /> Turn memory mode on</>}
+          </button>
+        )}
+      </div>
+      {!memory && older.length > 0 && (
         <div className="clue-history">
+          <div className="clue-history-head"><ListChecks size={13} /> All previous clues <span className="pill">{older.length}</span></div>
           {older.map((c, i) => {
             const d = CLUE_BY_ID[c.cat]
             return (
               <div className="clue-history-row" key={`${c.cat}-${i}`}>
+                <span className="clue-history-num">Clue {i + 1}</span>
                 <span className="clue-history-icon" style={{ ['--clue-color' as string]: d.color }}><ClueIcon name={c.icon} size={14} /></span>
                 <span className="clue-history-label">{c.label}</span>
-                <strong className="clue-history-value">{c.value}</strong>
+                <strong className="clue-history-value">{c.value}{c.sub ? <small> · {c.sub}</small> : null}</strong>
               </div>
             )
           })}
@@ -505,7 +529,12 @@ function WheelOnline({
 
         <section className="wheel-main">
           {session.clues.length > 0 ? (
-            <ClueBoardOnline clues={session.clues} onPlayCry={() => { /* audio already handled in board */ }} />
+            <ClueBoardOnline
+              clues={session.clues}
+              memoryMode={session.memoryMode !== false}
+              onToggleMemory={isHost ? () => onSubmit({ kind: 'wheel_memory', enabled: session.memoryMode === false }) : undefined}
+              onPlayCry={() => { /* audio already handled in board */ }}
+            />
           ) : (
             <div className="card card-pad wheel-awaiting">
               <div className="wheel-spinner-badge"><Disc3 size={26} /></div>

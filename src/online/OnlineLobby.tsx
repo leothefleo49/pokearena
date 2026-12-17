@@ -45,12 +45,16 @@ function gameRulesInfo(s: OnlineSettings): GameRulesInfo {
         'Unlimited guesses for everyone',
         w.clueTimer ? `New clue every ${formatDuration(w.clueTimer)}` : 'Clues spun manually by any player',
         `${w.clues.length} of ${CLUE_DEFS.length} clue categories`,
+        w.memoryMode ? 'Memory mode ON — newest clue only' : 'Memory mode OFF — all clues shown',
         w.allowSuggestions ? 'Spelling suggestions on' : 'Spelling suggestions off',
       ],
       bullets: [
-        'Everyone can guess at the same time, as often as they like.',
+        'Everyone (or just you, solo) can guess at the same time, as often as they like.',
         'A wrong guess only shows “not it” — nobody is eliminated and the answer is never revealed.',
-        'The wheel never runs out of clues: either player can spin, and categories recycle if needed.',
+        'The wheel never runs out of clues: any player can spin, and categories recycle if needed.',
+        w.memoryMode
+          ? 'Memory mode is ON: only the newest clue stays on screen during a round, so remember earlier clues. The host can turn it off live to show every previous clue.'
+          : 'Memory mode is OFF: every previous clue stays visible in a clear numbered “All previous clues” list during the round.',
         'Only a correct guess ends the round (+1 point). After the reveal, the host clicks Next round.',
       ],
     }
@@ -262,8 +266,9 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
     update({ hostGames: has ? room.settings.hostGames.filter((g) => g !== id) : [...room.settings.hostGames, id].sort((a, b) => a - b) })
   }
 
+  const soloWheel = room.settings.gameType === 'wheel' && room.players.length === 1
   const startBlockers: string[] = []
-  if (room.players.length < 2) startBlockers.push('Waiting for at least one more player — share the room code or invite link.')
+  if (room.players.length < 2 && !soloWheel) startBlockers.push('Waiting for at least one more player — share the room code or invite link.')
   if (room.settings.gameType === 'wheel' && room.settings.wheel.clues.length === 0) startBlockers.push('Enable at least one clue category (Custom rules).')
   if (room.settings.gameType === 'trivia' && room.settings.trivia.categories.length === 0) startBlockers.push('Pick at least one trivia category (Custom rules).')
   if (room.settings.scopeMode === 'host' && room.settings.hostGames.length === 0) startBlockers.push('Pick at least one host-picked game or switch scope to Gameless (Custom rules).')
@@ -362,8 +367,11 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
               <div className="alert alert-info lobby-waiting-callout">
                 <Users size={17} />
                 <div style={{ flex: 1 }}>
-                  <strong>Waiting for a friend to join.</strong>
-                  <div style={{ marginTop: 2 }}>Share the room code <b className="mono">{room.code}</b> or send the invite link — they open <b>Play Online</b>, enter the code and press <b>Join room</b>.</div>
+                  <strong>{room.settings.gameType === 'wheel' ? 'Waiting for a friend — or play Wheel of Clues solo right now.' : 'Waiting for a friend to join.'}</strong>
+                  <div style={{ marginTop: 2 }}>
+                    Share the room code <b className="mono">{room.code}</b> or send the invite link — they open <b>Play Online</b>, enter the code and press <b>Join room</b>.
+                    {room.settings.gameType === 'wheel' && ' You can also press Start in the host panel to play solo immediately.'}
+                  </div>
                 </div>
                 <button className="btn btn-secondary btn-sm" onClick={() => copy('link')}><Link2 size={14} /> {copied === 'link' ? 'Link copied!' : 'Copy invite link'}</button>
               </div>
@@ -520,6 +528,21 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                       <div className="field-help">Tweak the stage at any time — everyone’s rules update live and the setup simply shows as Custom until you pick a preset again.</div>
                     </div>
                   )}
+                  {room.settings.gameType === 'wheel' && (
+                    <div className="setup-block">
+                      <div className="field-label"><Brain size={13} /> Memory mode <span className="pill" style={{ marginLeft: 'auto', fontWeight: 600 }}>Always editable</span></div>
+                      <ToggleRow
+                        checked={room.settings.wheel.memoryMode !== false}
+                        onChange={(v) => updateWheel({ memoryMode: v })}
+                        title={room.settings.wheel.memoryMode !== false ? 'Memory mode is ON (default)' : 'Memory mode is OFF'}
+                        desc={room.settings.wheel.memoryMode !== false
+                          ? 'Only the newest clue stays on screen during a round — earlier clues are hidden, so remember them. Turn off to show every previous clue.'
+                          : 'Every previous clue stays visible in a clear numbered list during the round, so nobody has to remember earlier clues.'}
+                        icon={<Brain size={15} />}
+                      />
+                      <div className="field-help">Memory mode works in solo, local party and online Wheel rooms. Presets keep your choice, and the host can flip it live from the clue board during a round.</div>
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
@@ -536,6 +559,15 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                           <DurationField value={room.settings.wheel.clueTimer} onChange={(v) => updateWheel({ clueTimer: v })} label="Clue timer" />
                         </div>
                         <div className="field-help">Custom length: any number, seconds or minutes (up to 60 min). Set 0 to let anyone spin clues manually.</div>
+                        <ToggleRow
+                          checked={room.settings.wheel.memoryMode !== false}
+                          onChange={(v) => updateWheel({ memoryMode: v })}
+                          title={room.settings.wheel.memoryMode !== false ? 'Memory mode: ON (default)' : 'Memory mode: OFF'}
+                          desc={room.settings.wheel.memoryMode !== false
+                            ? 'Only the newest clue stays on screen during a round — earlier clues are hidden, so remember them. Turn off to show every previous clue.'
+                            : 'Every previous clue stays visible in a clear numbered list during the round, so nobody has to remember earlier clues.'}
+                          icon={<Brain size={15} />}
+                        />
                         <div className="alert alert-info" style={{ fontSize: 12 }}>
                           <Disc3 size={15} />
                           <span><strong>Everyone guesses freely.</strong> Wrong guesses never eliminate or reveal — the wheel recycles clues forever and only a correct guess ends the round. Reveal screens wait for the host to press <b>Next round</b>.</span>
@@ -696,8 +728,15 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                 )}
 
                 <button className="btn btn-primary btn-lg btn-block" onClick={() => api.startGame()} disabled={!canStart}>
-                  <Play /> {room.settings.splitMode === 'split' && room.players.length >= 4 ? `Start ${groups.length} group session${groups.length === 1 ? '' : 's'}` : `Start game · ${room.players.length} players`}
+                  <Play /> {soloWheel
+                    ? 'Start Wheel of Clues solo'
+                    : room.settings.splitMode === 'split' && room.players.length >= 4
+                      ? `Start ${groups.length} group session${groups.length === 1 ? '' : 's'}`
+                      : `Start game · ${room.players.length} players`}
                 </button>
+                {soloWheel && (
+                  <div className="field-help center"><Users size={12} style={{ display: 'inline', verticalAlign: -1 }} /> Playing alone is fine — Wheel of Clues works solo. Invite friends anytime; they’ll join the next lobby.</div>
+                )}
                 <div className="field-help center"><Zap size={11} style={{ display: 'inline', verticalAlign: -1 }} /> Starting hides all reference pages for every player using Focus Shield.</div>
               </div>
             </div>

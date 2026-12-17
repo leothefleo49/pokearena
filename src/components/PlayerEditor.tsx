@@ -3,7 +3,7 @@ import { PLAYER_COLORS } from '../lib/constants'
 import type { PoolFilter } from '../data/types'
 
 export function PlayerEditor({
-  players, onChange, min = 1, max = 8,
+  players, onChange, min = 1, max = 32,
 }: {
   players: string[]
   onChange: (names: string[]) => void

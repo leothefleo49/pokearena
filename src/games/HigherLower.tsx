@@ -293,7 +293,7 @@ export default function HigherLowerPage() {
                 options={[{ value: 'solo', label: 'Solo run', icon: <Target size={14} /> }, { value: 'pass', label: 'Pass & play', icon: <Users size={14} /> }]}
               />
               {config.playMode === 'pass' && (
-                <div className="mt-2"><PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={8} /></div>
+                <div className="mt-2"><PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={32} /></div>
               )}
               <div className="config-grid-2 mt-2">
                 <div>

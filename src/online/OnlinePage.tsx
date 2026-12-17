@@ -231,7 +231,7 @@ export default function OnlinePage() {
             <div className="card-title" style={{ marginBottom: 12 }}><Users /> Who does what</div>
             <div className="online-steps">
               <div><span><Crown size={13} /></span><div><strong>Host</strong><small>Creates the room, picks the game and rules, starts the game and clicks Next round / Next question after each reveal.</small></div></div>
-              <div><span><Gamepad2 size={13} /></span><div><strong>Everyone</strong><small>Ticks their game library, chats, and plays live. In Wheel of Clues and Who’s That? everyone answers at the same time.</small></div></div>
+              <div><span><Gamepad2 size={13} /></span><div><strong>Everyone</strong><small>Ticks their game library, chats, and plays live. In Wheel of Clues and Who’s That? everyone answers at the same time — and Wheel of Clues can even be started solo.</small></div></div>
               <div><span><Settings2 size={13} /></span><div><strong>Rules stay visible</strong><small>The “Game plan” panel lists the exact rules and updates live whenever the host changes something.</small></div></div>
             </div>
           </section>

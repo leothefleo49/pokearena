@@ -322,7 +322,7 @@ export default function TypeTrainerPage() {
                 </div>
               </div>
               {config.playMode === 'pass' && (
-                <div className="mt-2"><PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={6} /></div>
+                <div className="mt-2"><PlayerEditor players={config.players} onChange={(p) => patch({ players: p })} min={2} max={32} /></div>
               )}
               <div className="config-grid-2 mt-2">
                 <div>
