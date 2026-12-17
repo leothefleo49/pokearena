@@ -186,7 +186,7 @@ function HostGroupStrip({ room, onAdvance }: { room: RoomPublicState; onAdvance:
           return (
             <span key={g.id} className="pill">
               <strong>{g.name}</strong> · {g.playerIds.length}p · {label}
-              {waiting && <button className="btn btn-primary btn-sm" style={{ marginLeft: 6, padding: '3px 8px' }} onClick={() => onAdvance(g.id)}>Next now <ArrowRight size={12} /></button>}
+              {waiting && <button className="btn btn-primary btn-sm" style={{ marginLeft: 6, padding: '3px 8px' }} onClick={() => onAdvance(g.id)}>Next <ArrowRight size={12} /></button>}
             </span>
           )
         })}
@@ -267,7 +267,7 @@ function ClueBoardOnline({ clues, onPlayCry }: { clues: RevealedClue[]; onPlayCr
         </div>
       )}
       <div className="clue-board-foot">
-        <span className="muted"><Lightbulb size={13} /> Every spin adds one more clue. Used clues never repeat in the same round.</span>
+        <span className="muted"><Lightbulb size={13} /> Every spin adds one more clue. When the wheel is exhausted it recycles categories — only a correct guess reveals the secret.</span>
       </div>
     </div>
   )
@@ -356,9 +356,9 @@ function WheelOnline({
   const [pending, setPending] = useState(false)
   const [shake, setShake] = useState(0)
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const active = session.activePlayerIds.includes(meId)
   const latest = session.clues[session.clues.length - 1]
-  const cluesSig = `${session.round}-${session.clues.length}-${session.status}-${session.activePlayerIds.join(',')}-${session.lastClueAt}`
+  // Also re-enable the input after a wrong guess (lastEvent changes) so both players can keep guessing.
+  const cluesSig = `${session.round}-${session.clues.length}-${session.status}-${session.lastClueAt}-${session.lastEvent?.id || ''}`
 
   useEffect(() => {
     setPending(false)
@@ -414,7 +414,6 @@ function WheelOnline({
   if (session.status === 'roundOver') {
     const secret = session.revealedPokemonId != null ? core.pokemon.find((p) => p.id === session.revealedPokemonId) : null
     const fl = secret ? latestFlavor(details, secret.speciesId) : null
-    const waitSec = session.nextAt ? Math.max(0, Math.ceil((session.nextAt - now) / 1000)) : 0
     return (
       <div className="online-game">
         <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} max={session.targetPoints} />
@@ -461,10 +460,10 @@ function WheelOnline({
             })}
           </div>
           <div className="online-wait-row">
-            <span className="pill"><Clock size={12} /> {session.nextAt ? `Next round in ${waitSec}s` : 'Preparing next round…'}</span>
+            <span className="pill"><Clock size={12} /> {isHost ? 'Take your time — start the next round when ready.' : 'Waiting for the host to start the next round…'}</span>
             {isHost ? (
-              <button className="btn btn-primary btn-lg" onClick={onAdvance}>Next round now <ArrowRight /></button>
-            ) : <span className="muted" style={{ fontSize: 12.5 }}>Auto-starts when the timer hits zero.</span>}
+              <button className="btn btn-primary btn-lg" onClick={onAdvance}>Next round <ArrowRight /></button>
+            ) : <span className="muted" style={{ fontSize: 12.5 }}>Nothing auto-advances — the reveal stays until the host clicks Next round.</span>}
           </div>
         </div>
       </div>
@@ -480,7 +479,7 @@ function WheelOnline({
   return (
     <div className="online-game">
       <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} max={session.targetPoints} />
-      {clueTimerMs > 0 && <TimeBar remainingMs={clueRemaining} totalMs={clueTimerMs} label="Next clue spins in" hint="Host can also spin early" />}
+      {clueTimerMs > 0 && <TimeBar remainingMs={clueRemaining} totalMs={clueTimerMs} label="Next clue spins in" hint="Either player can spin early" />}
 
       <div className="wheel-layout">
         <section className="wheel-panel">
@@ -491,21 +490,16 @@ function WheelOnline({
               {group.playerIds.map((pid) => {
                 const p = players.find((x) => x.id === pid)
                 if (!p) return null
-                const isActive = session.activePlayerIds.includes(pid)
-                const left = session.catchesLeft[pid] ?? 0
                 return (
-                  <div key={pid} className={`online-catch-row ${isActive ? '' : 'out'}`}>
+                  <div key={pid} className="online-catch-row">
                     <span className="score-dot" style={{ ['--pc' as string]: p.color }} />
                     <strong>{p.name}{pid === meId ? ' (you)' : ''}</strong>
-                    <span className="pill" style={{ marginLeft: 'auto', fontSize: 10.5 }}>{isActive ? (left >= 99 ? '∞ catches' : `${left} catch${left === 1 ? '' : 'es'}`) : 'Out this round'}</span>
+                    <span className="pill" style={{ marginLeft: 'auto', fontSize: 10.5 }}><Target size={11} /> Guessing</span>
                   </div>
                 )
               })}
             </div>
-            <div className="field-help">A wrong catch spends one catch. Run out and you’re out for the round — first correct catch wins the round and a point.</div>
-            {isHost && (
-              <button className="btn btn-secondary btn-block mt-2" onClick={onSpin}><Disc3 /> Spin next clue now <span className="pill" style={{ fontSize: 10, padding: '1px 6px' }}>Host</span></button>
-            )}
+            <div className="field-help">Everyone can guess at any time, as often as they like. Wrong guesses never eliminate anyone and the wheel never runs out of clues — only a correct catch ends the round.</div>
           </div>
         </section>
 
@@ -523,14 +517,13 @@ function WheelOnline({
           {showWrong && event && (
             <div className="alert alert-warn">
               <Target size={15} />
-              <span><strong>{event.playerId === meId ? 'You' : playerName(players, event.playerId)}</strong> guessed {event.guessName} — not it.{event.playerId === meId && session.catchLimit < 99 && (session.catchesLeft[meId] ?? 0) > 0 ? ` ${session.catchesLeft[meId]} catch${session.catchesLeft[meId] === 1 ? '' : 'es'} left.` : ''}</span>
+              <span><strong>{event.playerId === meId ? 'You' : playerName(players, event.playerId)}</strong> guessed {event.guessName} — not it. Keep guessing or spin another clue!</span>
             </div>
           )}
 
-          {active ? (
-            <div className={`card card-pad wheel-guess-card ${pending ? 'is-pending' : ''}`}>
+          <div className={`card card-pad wheel-guess-card ${pending ? 'is-pending' : ''}`}>
               <div className="row wrap mb-2" style={{ gap: 8 }}>
-                <span className="pill"><Target size={12} /> Your catch: {session.catchesLeft[meId] >= 99 ? 'unlimited' : `${session.catchesLeft[meId] ?? 1} left`}</span>
+                <span className="pill"><Target size={12} /> Unlimited guesses — nobody sits out</span>
                 <span className="pill pill-accent"><Trophy size={12} /> {Math.max(0, session.targetPoints - (session.scores[meId] || 0))} to win</span>
                 {pending && <span className="pill pill-warn"><Loader2 size={12} className="spin-icon" /> Sending catch…</span>}
               </div>
@@ -554,17 +547,11 @@ function WheelOnline({
                 <button className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 160 }} disabled={pending} onClick={() => submit(findPokemon(pool, input), input)}>
                   {pending ? <><Loader2 className="spin-icon" /> Catching…</> : <><Target /> Catch it!</>}
                 </button>
+                <button className="btn btn-secondary btn-lg" onClick={() => (isHost ? onSpin() : onSubmit({ kind: 'wheel_spin' }))}>
+                  <Disc3 /> Spin next clue
+                </button>
               </div>
             </div>
-          ) : (
-            <div className="card card-pad online-out-card">
-              <div className="trivia-explain-icon bad"><X /></div>
-              <div>
-                <strong>You’re out for this round</strong>
-                <p>You’ve used all your catches. Watch the rest of the round play out — the next secret arrives automatically.</p>
-              </div>
-            </div>
-          )}
         </section>
       </div>
     </div>
@@ -664,7 +651,6 @@ function WhosOnline({
 
   if (session.status === 'revealed' && answer) {
     const fl = latestFlavor(details, answer.speciesId)
-    const waitSec = session.nextAt ? Math.max(0, Math.ceil((session.nextAt - now) / 1000)) : 0
     const winnerNames = session.roundWinnerIds.map((id) => playerName(players, id))
     const reasonText = session.revealReason === 'timeout' ? 'time ran out' : session.revealReason === 'host' ? 'host revealed early' : 'all guesses are in'
     return (
@@ -692,10 +678,10 @@ function WhosOnline({
             {fl && <p className="reveal-flavor">“{fl.text}”<span>— {fl.version} Pokédex</span></p>}
             <WhosGuessRows session={session} group={group} players={players} meId={meId} />
             <div className="online-wait-row">
-              <span className="pill"><Clock size={12} /> {session.nextAt ? `Next round in ${waitSec}s` : 'Preparing next round…'}</span>
+              <span className="pill"><Clock size={12} /> {isHost ? 'Take your time — start the next round when ready.' : 'Waiting for the host to start the next round…'}</span>
               {isHost ? (
-                <button className="btn btn-primary btn-lg" onClick={onAdvance}>Next round now <ArrowRight /></button>
-              ) : <span className="muted" style={{ fontSize: 12.5 }}>Auto-starts when the timer hits zero.</span>}
+                <button className="btn btn-primary btn-lg" onClick={onAdvance}>Next round <ArrowRight /></button>
+              ) : <span className="muted" style={{ fontSize: 12.5 }}>Nothing auto-advances — this reveal stays until the host clicks Next round.</span>}
             </div>
             <div className="round-scores">
               {group.playerIds.map((pid) => {
@@ -926,7 +912,6 @@ function TriviaOnline({
     )
   }
 
-  const waitSec = session.nextAt ? Math.max(0, Math.ceil((session.nextAt - now) / 1000)) : 0
   return (
     <div className="online-game">
       <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} suffix="pts" />
@@ -1017,10 +1002,10 @@ function TriviaOnline({
               </div>
             </div>
             <div className="online-wait-row">
-              <span className="pill"><Clock size={12} /> {session.nextAt ? `Next question in ${waitSec}s` : 'Preparing next question…'}</span>
+              <span className="pill"><Clock size={12} /> {isHost ? 'Take your time — start the next question when ready.' : 'Waiting for the host to start the next question…'}</span>
               {isHost ? (
-                <button className="btn btn-primary btn-lg" onClick={onAdvance}>Next question now <ArrowRight /></button>
-              ) : <span className="muted" style={{ fontSize: 12.5 }}>Auto-starts when the timer hits zero.</span>}
+                <button className="btn btn-primary btn-lg" onClick={onAdvance}>Next question <ArrowRight /></button>
+              ) : <span className="muted" style={{ fontSize: 12.5 }}>Nothing auto-advances — this reveal stays until the host clicks Next question.</span>}
             </div>
           </>
         )}

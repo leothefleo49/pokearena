@@ -18,14 +18,14 @@ import { Segmented, Toggle, ToggleRow } from '../components/Toggle'
 import { DurationField, formatDuration } from '../components/DurationField'
 
 const GAME_CARDS: { id: OnlineGameType; title: string; desc: string; icon: React.ReactNode; tone: string }[] = [
-  { id: 'wheel', title: 'Secret Pokémon: Wheel of Clues', desc: 'Spin for clues, race to catch the secret. First to the target score wins.', icon: <Disc3 />, tone: '#c084fc' },
+  { id: 'wheel', title: 'Secret Pokémon: Wheel of Clues', desc: 'Spin clues, guess as often as you like. Everyone stays in until someone catches the secret.', icon: <Disc3 />, tone: '#c084fc' },
   { id: 'whos', title: 'Who’s That Pokémon?', desc: 'Everyone locks in a guess at once — guesses and the answer reveal together when all are done.', icon: <Eye />, tone: '#38bdf8' },
   { id: 'trivia', title: 'Trivia Blitz', desc: 'Everyone answers the same generated questions — fastest correct answers score more.', icon: <Brain />, tone: '#fbbf24' },
 ]
 
 function gameSummary(s: OnlineSettings): string[] {
   if (s.gameType === 'wheel') {
-    return [`Target ${s.wheel.targetPoints} pts`, `${s.wheel.catchLimit >= 99 ? 'unlimited' : s.wheel.catchLimit} catch${s.wheel.catchLimit === 1 ? '' : 'es'}/round`, s.wheel.clueTimer ? `${formatDuration(s.wheel.clueTimer)} per clue` : 'no clue timer', `${s.wheel.clues.length} clue categories`]
+    return [`Target ${s.wheel.targetPoints} pts`, 'unlimited guesses', s.wheel.clueTimer ? `${formatDuration(s.wheel.clueTimer)} per clue` : 'host spins clues', `${s.wheel.clues.length} clue categories`]
   }
   if (s.gameType === 'whos') {
     return [`${s.whos.rounds} rounds`, s.whos.imageMode === 'mixed' ? 'color + silhouette mix' : s.whos.imageMode, s.whos.timeLimit ? `${formatDuration(s.whos.timeLimit)} timer` : 'no timer', 'guesses revealed together']
@@ -329,14 +329,14 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                       <Segmented value={room.settings.wheel.targetPoints} onChange={(v) => updateWheel({ targetPoints: v })} options={[3, 5, 7].map((v) => ({ value: v, label: String(v) }))} />
                     </div>
                     <div className="setup-row">
-                      <span>Catches per round</span>
-                      <Segmented value={room.settings.wheel.catchLimit} onChange={(v) => updateWheel({ catchLimit: v })} options={[{ value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 99, label: '∞' }]} />
-                    </div>
-                    <div className="setup-row">
                       <span>Clue timer</span>
                       <DurationField value={room.settings.wheel.clueTimer} onChange={(v) => updateWheel({ clueTimer: v })} label="Clue timer" />
                     </div>
-                    <div className="field-help">Custom length: type any number and pick seconds or minutes (up to 60 min). Set 0 for no timer.</div>
+                    <div className="field-help">Custom length: type any number and pick seconds or minutes (up to 60 min). Set 0 to let anyone spin clues manually.</div>
+                    <div className="alert alert-info" style={{ fontSize: 12 }}>
+                      <Disc3 size={15} />
+                      <span><strong>Everyone guesses freely.</strong> Wrong guesses never eliminate or reveal — the wheel recycles clues forever and only a correct guess ends the round. Reveal screens wait for the host to press <b>Next round</b>.</span>
+                    </div>
                     <div className="setup-block-inner">
                       <div className="row between" style={{ marginBottom: 6 }}>
                         <span className="field-label" style={{ margin: 0 }}>Wheel categories · {room.settings.wheel.clues.length}/{CLUE_DEFS.length}</span>

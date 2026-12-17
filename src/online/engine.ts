@@ -1,7 +1,7 @@
 import type { CoreData, DetailsData, Pokemon } from '../data/types'
 import { buildPool } from '../data/DataContext'
 import { DEFAULT_AVATAR, normalizeAvatarId, PLAYER_COLORS } from '../lib/constants'
-import { CLUE_BY_ID, DEFAULT_CLUE_IDS, buildClue, selectableClueIds, type ClueCategoryId, type ClueContext } from '../lib/wheelClues'
+import { CLUE_BY_ID, DEFAULT_CLUE_IDS, buildClue, selectableClueIds, validClueIdsFor, type ClueCategoryId, type ClueContext } from '../lib/wheelClues'
 import { TRIVIA_CATEGORIES, createTriviaContext, generateTriviaQuestions, publicQuestion, type TriviaCategory, type TriviaLevel } from '../lib/triviaGen'
 import { findPokemon, randomOf } from '../lib/pokemon'
 import type {
@@ -298,15 +298,27 @@ function nextSecret(pool: Pokemon[], avoidId?: number): Pokemon {
   return randomOf(pool)
 }
 
+/** Pick a secret Pokémon that has at least one usable clue on the current wheel. */
+function pickWheelSecret(pool: Pokemon[], enabled: ClueCategoryId[], banned: ClueCategoryId[], avoidId: number | undefined, ctx: ClueContext): Pokemon {
+  const active = enabled.filter((c) => !banned.includes(c))
+  const base = pool.length > 1 && avoidId != null ? pool.filter((p) => p.id !== avoidId) : pool
+  const source = base.length ? base : pool
+  if (!active.length) return nextSecret(source, avoidId)
+  const valid = source.filter((p) => validClueIdsFor(p, ctx, active).length > 0)
+  return randomOf(valid.length ? valid : source)
+}
+
 function wheelStartRound(
   pool: Pokemon[], group: OnlineGroup, settings: OnlineSettings, data: EngineData, now: number,
   prev?: WheelHostSession,
 ): WheelHostSession {
   const cfg = settings.wheel
   const ids = group.playerIds
-  const secret = nextSecret(pool, prev?.secretId)
+  const ctx: ClueContext = { core: data.core, details: data.details }
+  const secret = pickWheelSecret(pool, cfg.clues, prev?.bannedClues || [], prev?.secretId, ctx)
+  // Online Wheel of Clues is a race with unlimited catches: nobody gets eliminated or sits out.
   const catchesLeft: Record<string, number> = {}
-  for (const id of ids) catchesLeft[id] = cfg.catchLimit >= 99 ? 99 : cfg.catchLimit
+  for (const id of ids) catchesLeft[id] = 99
   const pub: WheelPublicSession = {
     game: 'wheel', groupId: group.id,
     round: prev ? prev.public.round + 1 : 1,
@@ -326,32 +338,29 @@ function wheelStartRound(
   return hs
 }
 
-function wheelRoundLost(hs: WheelHostSession, now: number, event?: WheelLastEvent): WheelHostSession {
-  return {
-    ...hs,
-    public: {
-      ...hs.public,
-      status: 'roundOver', roundLost: true, roundWinnerId: null,
-      revealedPokemonId: hs.secretId, nextAt: now + 6500,
-      lastEvent: event || { id: uid('e'), kind: 'roundLost', at: now },
-    },
-  }
-}
-
 function spinWheelNext(hs: WheelHostSession, group: OnlineGroup, data: EngineData, now: number): WheelHostSession {
   const pub = hs.public
   if (pub.status !== 'active' || pub.finished) return hs
   const ctx: ClueContext = { core: data.core, details: data.details }
   const secret = data.core.pokemon.find((p) => p.id === hs.secretId)
-  if (!secret) return wheelRoundLost(hs, now)
-  const selectable = selectableClueIds(hs.enabledClues, hs.bannedClues, hs.usedClues, secret, ctx)
-  if (!selectable.length) return wheelRoundLost(hs, now)
-  const cat = randomOf(selectable)
+  if (!secret) return hs
+  let usedClues = hs.usedClues
+  let selectable = selectableClueIds(hs.enabledClues, hs.bannedClues, usedClues, secret, ctx)
+  if (!selectable.length) {
+    // The wheel never runs out and never gives up the answer: recycle used categories and keep spinning.
+    usedClues = []
+    selectable = selectableClueIds(hs.enabledClues, hs.bannedClues, usedClues, secret, ctx)
+  }
+  if (!selectable.length) return hs
+  // Avoid showing the exact same category twice in a row when recycling.
+  const lastCat = pub.clues.length ? pub.clues[pub.clues.length - 1].cat : null
+  const fresh = selectable.filter((c) => c !== lastCat)
+  const cat = randomOf(fresh.length ? fresh : selectable)
   const clue = buildClue(cat, secret, ctx)
-  if (!clue) return wheelRoundLost(hs, now)
+  if (!clue) return hs
   return {
     ...hs,
-    usedClues: [...hs.usedClues, cat],
+    usedClues: [...usedClues, cat],
     public: { ...pub, clues: [...pub.clues, clue], lastClueAt: now },
   }
 }
@@ -359,7 +368,7 @@ function spinWheelNext(hs: WheelHostSession, group: OnlineGroup, data: EngineDat
 function wheelApplyGuess(hs: WheelHostSession, group: OnlineGroup, playerId: string, text: string, now: number): WheelHostSession {
   const pub = hs.public
   if (pub.status !== 'active' || pub.finished) return hs
-  if (!group.playerIds.includes(playerId) || !pub.activePlayerIds.includes(playerId)) return hs
+  if (!group.playerIds.includes(playerId)) return hs
   const match = findPokemon(hs.pool, text)
   if (!match) return hs
   if (match.id === hs.secretId) {
@@ -370,43 +379,24 @@ function wheelApplyGuess(hs: WheelHostSession, group: OnlineGroup, playerId: str
       public: {
         ...pub, scores, status: 'roundOver', roundWinnerId: playerId,
         revealedPokemonId: hs.secretId, roundLost: false, finished,
-        winnerIds: finished ? [playerId] : [], nextAt: finished ? null : now + 6000,
+        winnerIds: finished ? [playerId] : [], nextAt: null,
         lastEvent: { id: uid('e'), kind: 'correct', playerId, guessId: match.id, guessName: match.display, at: now },
       },
     }
   }
-  // Wrong catch
-  const unlimited = pub.catchLimit >= 99
-  const left = unlimited ? 99 : Math.max(0, (pub.catchesLeft[playerId] ?? 1) - 1)
-  const catchesLeft = { ...pub.catchesLeft, [playerId]: left }
-  const activePlayerIds = unlimited ? pub.activePlayerIds : pub.activePlayerIds.filter((id) => id !== playerId || left > 0)
+  // Wrong guess: no elimination, no reveal. Both players keep guessing until somebody catches it.
   const event: WheelLastEvent = { id: uid('e'), kind: 'wrong', playerId, guessId: match.id, guessName: match.display, at: now }
-  const updated: WheelHostSession = { ...hs, public: { ...pub, catchesLeft, activePlayerIds, lastEvent: event } }
-  if (activePlayerIds.length === 0) return wheelRoundLost(updated, now, event)
-  return updated
+  return { ...hs, public: { ...pub, lastEvent: event } }
 }
 
-function wheelTick(hs: WheelHostSession, group: OnlineGroup, data: EngineData, now: number, offline: Set<string>): WheelHostSession {
-  let cur = hs
-  const pub = cur.public
-  if (pub.status === 'roundOver') {
-    if (!pub.finished && pub.nextAt && now >= pub.nextAt) return wheelStartRound(cur.pool, group, settingsFromWheel(cur), data, now, cur)
-    return cur
+function wheelTick(hs: WheelHostSession, group: OnlineGroup, data: EngineData, now: number, _offline: Set<string>): WheelHostSession {
+  const pub = hs.public
+  // Revealed rounds wait for the host to press Next round — they never auto-advance or disappear.
+  if (pub.status === 'roundOver') return hs
+  if (pub.clueTimer > 0 && now - pub.lastClueAt >= pub.clueTimer * 1000) {
+    return spinWheelNext(hs, group, data, now)
   }
-  // Drop offline players from active catches so a round never stalls on someone who left.
-  const offlineActive = pub.activePlayerIds.filter((id) => offline.has(id))
-  if (offlineActive.length) {
-    const activePlayerIds = pub.activePlayerIds.filter((id) => !offline.has(id))
-    const catchesLeft = { ...pub.catchesLeft }
-    for (const id of offlineActive) catchesLeft[id] = 0
-    cur = { ...cur, public: { ...cur.public, activePlayerIds, catchesLeft } }
-    if (!activePlayerIds.length) return wheelRoundLost(cur, now)
-  }
-  const p2 = cur.public
-  if (p2.status === 'active' && p2.clueTimer > 0 && now - p2.lastClueAt >= p2.clueTimer * 1000) {
-    return spinWheelNext(cur, group, data, now)
-  }
-  return cur
+  return hs
 }
 
 // Rebuild settings-like object from a running wheel session (for starting the next round).
@@ -474,7 +464,7 @@ function whosReveal(hs: WhosHostSession, group: OnlineGroup, reason: 'all_answer
     public: {
       ...pub, scores, status: 'revealed', roundWinnerIds, guesses, revealedPokemonId: hs.secretId,
       revealReason: reason, finished: isLast, winnerIds: isLast ? topIds(scores, group.playerIds) : [],
-      nextAt: isLast ? null : now + 6000,
+      nextAt: null,
     },
   }
 }
@@ -498,12 +488,8 @@ function whosApplyGuess(hs: WhosHostSession, group: OnlineGroup, playerId: strin
 
 function whosTick(hs: WhosHostSession, group: OnlineGroup, now: number, offline: Set<string>): WhosHostSession {
   const pub = hs.public
-  if (pub.status === 'revealed') {
-    if (!pub.finished && pub.nextAt && now >= pub.nextAt) {
-      return whosStartRound(hs.pool, group, settingsFromWhos(hs), now, hs)
-    }
-    return hs
-  }
+  // Revealed rounds wait for the host's Next round button; nothing auto-advances.
+  if (pub.status === 'revealed') return hs
   if (pub.timeLimit > 0 && now - pub.startedAt >= pub.timeLimit * 1000) {
     return whosReveal(hs, group, 'timeout', now)
   }
@@ -580,7 +566,7 @@ function triviaFinalizeReveal(hs: TriviaHostSession, group: OnlineGroup, now: nu
     public: {
       ...pub, scores, status: 'revealed', reveal, answeredIds: [...group.playerIds],
       finished: isLast, winnerIds: isLast ? topIds(scores, group.playerIds) : [],
-      nextAt: isLast ? null : now + 5500,
+      nextAt: null,
     },
   }
 }
@@ -623,10 +609,8 @@ function triviaApplyAnswer(hs: TriviaHostSession, group: OnlineGroup, playerId: 
 
 function triviaTick(hs: TriviaHostSession, group: OnlineGroup, now: number, offline: Set<string>): TriviaHostSession {
   const pub = hs.public
-  if (pub.status === 'revealed') {
-    if (!pub.finished && pub.nextAt && now >= pub.nextAt) return triviaNextQuestion(hs, now)
-    return hs
-  }
+  // Revealed questions wait for the host's Next question button; nothing auto-advances.
+  if (pub.status === 'revealed') return hs
   if (pub.timeLimit > 0 && now - pub.startedAt >= pub.timeLimit * 1000) return triviaFinalizeReveal(hs, group, now)
   const eligible = group.playerIds.filter((id) => !offline.has(id))
   if (eligible.length === 0) return triviaFinalizeReveal(hs, group, now)
@@ -758,6 +742,9 @@ export function hostHandleMessage(room: HostRoomState, msg: WireMessage, data: E
     const kind = String(payload.kind || '')
     if (isWheelSession(session) && kind === 'wheel_guess') {
       updated = wheelApplyGuess(session, group, player.id, String(payload.text || ''), now)
+    } else if (isWheelSession(session) && kind === 'wheel_spin') {
+      // Either player may ask the wheel for another clue so nobody ever has to sit and wait.
+      updated = spinWheelNext(session, group, data, now)
     } else if (isWhosSession(session) && kind === 'whos_guess') {
       updated = whosApplyGuess(session, group, player.id, String(payload.text || ''), now)
     } else if (isTriviaSession(session) && kind === 'trivia_answer') {
