@@ -17,6 +17,7 @@ import { PokemonImage } from '../components/PokemonImage'
 import { TypeBadge } from '../components/TypeBadge'
 import { ClueIcon } from '../components/ClueIcon'
 import { AvatarGlyph } from '../components/icons'
+import { formatClock, formatDuration } from '../components/DurationField'
 import { CLUE_BY_ID, type RevealedClue } from '../lib/wheelClues'
 import { TRIVIA_CAT_BY_ID } from '../lib/triviaGen'
 import { PLAYER_COLORS } from '../lib/constants'
@@ -224,7 +225,7 @@ function TimeBar({ remainingMs, totalMs, label, hint }: { remainingMs: number; t
   return (
     <div className={`timer-strip ${urgent ? 'urgent' : ''}`} role="timer">
       <div className="row between" style={{ marginBottom: 6, gap: 10 }}>
-        <span className="row" style={{ gap: 6, fontSize: 12.5, fontWeight: 600, color: urgent ? 'var(--bad)' : 'var(--text-2)' }}><Timer size={14} /> {label} {secs}s</span>
+        <span className="row" style={{ gap: 6, fontSize: 12.5, fontWeight: 600, color: urgent ? 'var(--bad)' : 'var(--text-2)' }}><Timer size={14} /> {label} {formatClock(remainingMs / 1000)}</span>
         <span className="muted" style={{ fontSize: 11.5 }}>{hint}</span>
       </div>
       <div className="timer-track"><i style={{ width: `${pct * 100}%`, background: urgent ? 'var(--bad)' : undefined }} /></div>
@@ -597,6 +598,7 @@ function WhosOnline({
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [submittedName, setSubmittedName] = useState('')
   const [shake, setShake] = useState(0)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const locked = session.lockedIds.includes(meId)
@@ -610,6 +612,10 @@ function WhosOnline({
     if (session.status === 'answering' && !locked) window.setTimeout(() => inputRef.current?.focus(), 80)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig])
+
+  useEffect(() => {
+    setSubmittedName('')
+  }, [session.round])
 
   // Play cry on reveal (once per reveal).
   useEffect(() => {
@@ -629,6 +635,7 @@ function WhosOnline({
     setError('')
     setPending(true)
     setInput('')
+    setSubmittedName(match.display)
     onSubmit({ kind: 'whos_guess', text: match.display })
   }
 
@@ -648,6 +655,7 @@ function WhosOnline({
                 {fl && <p className="reveal-flavor" style={{ marginTop: 8 }}>“{fl.text}”<span>— {fl.version} Pokédex</span></p>}
               </div>
             </div>
+            <WhosGuessRows session={session} group={group} players={players} meId={meId} compact />
           </div>
         )}
       </OnlineResult>
@@ -657,17 +665,23 @@ function WhosOnline({
   if (session.status === 'revealed' && answer) {
     const fl = latestFlavor(details, answer.speciesId)
     const waitSec = session.nextAt ? Math.max(0, Math.ceil((session.nextAt - now) / 1000)) : 0
+    const winnerNames = session.roundWinnerIds.map((id) => playerName(players, id))
+    const reasonText = session.revealReason === 'timeout' ? 'time ran out' : session.revealReason === 'host' ? 'host revealed early' : 'all guesses are in'
     return (
       <div className="online-game">
         <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} suffix="correct" />
         <div className="reveal-layout">
           <div className="reveal-art-wrap"><PokemonImage pokemon={answer} className="reveal-art" loading="eager" alt={answer.display} /></div>
           <div className="card card-pad reveal-card">
-            <div className={`reveal-banner ${session.roundWinnerId ? 'good' : 'bad'}`}>
-              {session.roundWinnerId ? <Check /> : <X />}
+            <div className={`reveal-banner ${winnerNames.length ? 'good' : 'bad'}`}>
+              {winnerNames.length ? <Check /> : <X />}
               <div>
-                <strong>{session.roundWinnerId ? `${playerName(players, session.roundWinnerId)} got it first!` : session.revealReason === 'timeout' ? 'Time’s up — nobody caught it!' : 'Nobody caught this one!'}</strong>
-                <small>Round {session.round} of {session.totalRounds} · {session.mode === 'silhouette' ? 'silhouette round' : 'color round'}</small>
+                <strong>
+                  {winnerNames.length
+                    ? `${winnerNames.join(' & ')} ${winnerNames.length > 1 ? 'both got it!' : 'got it!'}`
+                    : session.revealReason === 'timeout' ? 'Time’s up — nobody got it!' : 'Nobody got it!'}
+                </strong>
+                <small>Round {session.round} of {session.totalRounds} · {session.mode === 'silhouette' ? 'silhouette round' : 'color round'} · {reasonText}</small>
               </div>
             </div>
             <div className="row wrap" style={{ alignItems: 'center' }}>
@@ -676,6 +690,7 @@ function WhosOnline({
             </div>
             <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{answer.genus} · Gen {genRoman(answer.gen)} · {answer.isLegendary ? 'Legendary' : answer.isMythical ? 'Mythical' : 'National Dex #' + String(answer.speciesId).padStart(4, '0')}</div>
             {fl && <p className="reveal-flavor">“{fl.text}”<span>— {fl.version} Pokédex</span></p>}
+            <WhosGuessRows session={session} group={group} players={players} meId={meId} />
             <div className="online-wait-row">
               <span className="pill"><Clock size={12} /> {session.nextAt ? `Next round in ${waitSec}s` : 'Preparing next round…'}</span>
               {isHost ? (
@@ -686,11 +701,12 @@ function WhosOnline({
               {group.playerIds.map((pid) => {
                 const p = players.find((x) => x.id === pid)
                 if (!p) return null
+                const g = session.guesses?.[pid]
                 return (
-                  <div key={pid} className={`round-score-row ${session.roundWinnerId === pid ? 'win' : ''}`}>
+                  <div key={pid} className={`round-score-row ${session.roundWinnerIds.includes(pid) ? 'win' : ''}`}>
                     <span className="score-dot" style={{ ['--pc' as string]: p.color }} />
                     <strong>{p.name}{pid === meId ? ' (you)' : ''}</strong>
-                    <span className="muted">{session.roundWinnerId === pid ? '+1 point' : session.lockedIds.includes(pid) ? 'missed' : '—'}</span>
+                    <span className="muted">{session.roundWinnerIds.includes(pid) ? '+1 point' : g ? 'missed' : 'no answer'}</span>
                     <span className="mono" style={{ marginLeft: 'auto', fontWeight: 700 }}>{session.scores[pid] || 0}</span>
                   </div>
                 )
@@ -708,7 +724,7 @@ function WhosOnline({
   return (
     <div className="online-game">
       <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} suffix="correct" />
-      {timeMs > 0 && <TimeBar remainingMs={remaining} totalMs={timeMs} label="Time to answer" hint={`${session.timeLimit}s round`} />}
+      {timeMs > 0 && <TimeBar remainingMs={remaining} totalMs={timeMs} label="Time to answer" hint={`${formatDuration(session.timeLimit)} round`} />}
       <div className="whos-play">
         <div className="whos-stage">
           <div className="whos-art-wrap">
@@ -729,14 +745,18 @@ function WhosOnline({
           {locked || pending ? (
             <div className="online-locked">
               <div className="trivia-explain-icon"><Loader2 className={pending && !locked ? 'spin-icon' : ''} /></div>
-              <div>
-                <strong>{pending && !locked ? 'Sending your answer…' : 'Locked in!'}</strong>
-                <p>{pending && !locked ? 'Waiting for the host to confirm your guess.' : 'Your answer has been submitted. If it was wrong, you’re locked out for this round — sit tight while the others guess.'}</p>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <strong>{pending && !locked ? 'Locking in your guess…' : 'Guess locked in!'}</strong>
+                <p>
+                  {pending && !locked
+                    ? 'Sending your guess to the host.'
+                    : <>You guessed <b>{submittedName || 'your Pokémon'}</b>. Guesses stay hidden until everyone is done — then every guess and the answer reveal together.</>}
+                </p>
                 <div className="row wrap" style={{ marginTop: 10, gap: 6 }}>
                   {group.playerIds.map((pid) => {
                     const p = players.find((x) => x.id === pid)
                     if (!p) return null
-                    const done = pid === meId || session.lockedIds.includes(pid)
+                    const done = session.lockedIds.includes(pid)
                     return <span key={pid} className={`pill ${done ? 'pill-good' : ''}`}>{done ? <Check size={11} /> : <Clock size={11} />} {p.name}{pid === meId ? ' (you)' : ''}</span>
                   })}
                 </div>
@@ -746,7 +766,8 @@ function WhosOnline({
             <>
               <div className="row wrap mb-2" style={{ gap: 8 }}>
                 <span className="pill pill-accent"><Eye /> Name that Pokémon</span>
-                <span className="pill"><Users /> {session.lockedIds.length}/{group.playerIds.length} locked in</span>
+                <span className="pill"><Users /> {session.lockedIds.length}/{group.playerIds.length} answers in</span>
+                <span className="pill"><Clock size={11} /> Reveal together when all are done</span>
               </div>
               <div key={shake} className={shake ? 'shake' : ''}>
                 <Typeahead
@@ -760,16 +781,57 @@ function WhosOnline({
                   placeholder="Who’s that Pokémon?"
                   disabled={pending}
                   inputRef={inputRef}
-                  hintText={session.allowSuggestions ? 'Suggestions can help with spelling. First correct answer wins the round — wrong answers lock you out.' : 'No suggestions in this room. First correct answer wins — a wrong name locks you out for the round.'}
+                  hintText={session.allowSuggestions ? 'Suggestions can help with spelling. Everyone gets one guess — all guesses reveal together once everyone is done.' : 'No suggestions in this room. Everyone gets one guess — all guesses reveal together once everyone is done.'}
                 />
               </div>
               {error && <div className="alert alert-bad mt-2"><X size={15} /> {error}</div>}
               <button className="btn btn-primary btn-lg btn-block mt-3" disabled={pending} onClick={() => submit(findPokemon(pool, input), input)}>
-                {pending ? <><Loader2 className="spin-icon" /> Sending…</> : <><Target /> Catch it!</>}
+                {pending ? <><Loader2 className="spin-icon" /> Sending…</> : <><Target /> Lock in guess</>}
               </button>
             </>
           )}
+          {isHost && session.status === 'answering' && (
+            <div className="online-wait-row">
+              <span className="muted" style={{ fontSize: 12 }}>Host: guesses reveal automatically when everyone has answered (or time runs out). You can reveal early here.</span>
+              <button className="btn btn-secondary" onClick={onAdvance}>Reveal guesses now <ArrowRight /></button>
+            </div>
+          )}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/** Revealed guesses for every player — only rendered after the round is revealed. */
+function WhosGuessRows({ session, group, players, meId, compact = false }: { session: WhosPublicSession; group: OnlineGroup; players: OnlinePlayer[]; meId: string; compact?: boolean }) {
+  const guesses = session.guesses || {}
+  return (
+    <div className={`whos-guess-reveal ${compact ? 'compact' : ''}`}>
+      {!compact && <div className="field-label" style={{ marginBottom: 6 }}><Eye size={13} /> Everyone’s guesses</div>}
+      <div className="whos-guess-list">
+        {group.playerIds.map((pid) => {
+          const p = players.find((x) => x.id === pid)
+          if (!p) return null
+          const g = guesses[pid]
+          return (
+            <div key={pid} className={`whos-guess-item ${g?.correct ? 'correct' : 'wrong'}`}>
+              <span className="whos-guess-who">
+                <span className="lobby-avatar" style={{ width: 26, height: 26, borderColor: p.color, borderRadius: 8 }}><AvatarGlyph id={p.avatar} size={14} /></span>
+                <strong>{p.name}{pid === meId ? ' (you)' : ''}</strong>
+              </span>
+              <span className="whos-guess-answer">
+                {g ? (
+                  <><PokemonImage id={g.pokemonId} style="pixel" className="review-thumb" decorative /><strong>{g.name}</strong></>
+                ) : (
+                  <span className="muted">No guess submitted</span>
+                )}
+              </span>
+              <span className={`pill ${g?.correct ? 'pill-good' : g ? 'pill-bad' : ''}`}>
+                {g?.correct ? <><Check size={11} /> +1 point</> : g ? <><X size={11} /> Not quite</> : <><Clock size={11} /> No answer</>}
+              </span>
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -868,7 +930,7 @@ function TriviaOnline({
   return (
     <div className="online-game">
       <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} suffix="pts" />
-      {!revealed && timeMs > 0 && <TimeBar remainingMs={remaining} totalMs={timeMs} label="Time to answer" hint={`${session.timeLimit}s per question`} />}
+      {!revealed && timeMs > 0 && <TimeBar remainingMs={remaining} totalMs={timeMs} label="Time to answer" hint={`${formatDuration(session.timeLimit)} per question`} />}
 
       <div className="trivia-card card card-pad">
         <div className="trivia-topline">

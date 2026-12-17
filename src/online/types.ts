@@ -106,6 +106,12 @@ export interface WheelPublicSession {
   lastEvent?: WheelLastEvent
 }
 
+export interface WhosGuessPublic {
+  pokemonId: number
+  name: string
+  correct: boolean
+}
+
 export interface WhosPublicSession {
   game: 'whos'
   groupId: string
@@ -122,10 +128,14 @@ export interface WhosPublicSession {
   imageId: number
   startedAt: number
   timeLimit: number
+  /** Players who have locked in an answer this round. Guesses themselves stay hidden until reveal. */
   lockedIds: string[]
-  roundWinnerId: string | null
+  /** All players who guessed correctly this round (revealed together). */
+  roundWinnerIds: string[]
   revealedPokemonId: number | null
-  revealReason?: 'correct' | 'timeout' | 'exhausted'
+  /** Public guesses, populated only once the round is revealed. Missing key = no answer. */
+  guesses?: Record<string, WhosGuessPublic>
+  revealReason?: 'all_answered' | 'timeout' | 'host'
   nextAt: number | null
 }
 
@@ -201,6 +211,8 @@ export interface WhosHostSession {
   secretId: number
   imageMode: 'color' | 'silhouette' | 'mixed'
   pool: Pokemon[]
+  /** Hidden guesses collected while the round is in the answering phase. */
+  answers: Record<string, WhosGuessPublic>
 }
 
 export interface TriviaHostSession {

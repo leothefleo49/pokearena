@@ -15,21 +15,22 @@ import { ClueIcon } from '../components/ClueIcon'
 import { AvatarGlyph } from '../components/icons'
 import { GameKeyButton } from '../components/GameKey'
 import { Segmented, Toggle, ToggleRow } from '../components/Toggle'
+import { DurationField, formatDuration } from '../components/DurationField'
 
 const GAME_CARDS: { id: OnlineGameType; title: string; desc: string; icon: React.ReactNode; tone: string }[] = [
   { id: 'wheel', title: 'Secret Pokémon: Wheel of Clues', desc: 'Spin for clues, race to catch the secret. First to the target score wins.', icon: <Disc3 />, tone: '#c084fc' },
-  { id: 'whos', title: 'Who’s That Pokémon?', desc: 'Race to name the Pokémon from its artwork, silhouette or a mix of both.', icon: <Eye />, tone: '#38bdf8' },
+  { id: 'whos', title: 'Who’s That Pokémon?', desc: 'Everyone locks in a guess at once — guesses and the answer reveal together when all are done.', icon: <Eye />, tone: '#38bdf8' },
   { id: 'trivia', title: 'Trivia Blitz', desc: 'Everyone answers the same generated questions — fastest correct answers score more.', icon: <Brain />, tone: '#fbbf24' },
 ]
 
 function gameSummary(s: OnlineSettings): string[] {
   if (s.gameType === 'wheel') {
-    return [`Target ${s.wheel.targetPoints} pts`, `${s.wheel.catchLimit >= 99 ? 'unlimited' : s.wheel.catchLimit} catch${s.wheel.catchLimit === 1 ? '' : 'es'}/round`, s.wheel.clueTimer ? `${s.wheel.clueTimer}s clue timer` : 'no clue timer', `${s.wheel.clues.length} clue categories`]
+    return [`Target ${s.wheel.targetPoints} pts`, `${s.wheel.catchLimit >= 99 ? 'unlimited' : s.wheel.catchLimit} catch${s.wheel.catchLimit === 1 ? '' : 'es'}/round`, s.wheel.clueTimer ? `${formatDuration(s.wheel.clueTimer)} per clue` : 'no clue timer', `${s.wheel.clues.length} clue categories`]
   }
   if (s.gameType === 'whos') {
-    return [`${s.whos.rounds} rounds`, s.whos.imageMode === 'mixed' ? 'color + silhouette mix' : s.whos.imageMode, s.whos.timeLimit ? `${s.whos.timeLimit}s timer` : 'no timer', `forms: ${s.formMode === 'base' ? 'base species' : s.formMode === 'battle' ? 'battle forms' : 'every form'}`]
+    return [`${s.whos.rounds} rounds`, s.whos.imageMode === 'mixed' ? 'color + silhouette mix' : s.whos.imageMode, s.whos.timeLimit ? `${formatDuration(s.whos.timeLimit)} timer` : 'no timer', 'guesses revealed together']
   }
-  return [`${s.trivia.count} questions`, s.trivia.difficulty, `${s.trivia.categories.length} categories`, s.trivia.timeLimit ? `${s.trivia.timeLimit}s timer` : 'no timer']
+  return [`${s.trivia.count} questions`, s.trivia.difficulty, `${s.trivia.categories.length} categories`, s.trivia.timeLimit ? `${formatDuration(s.trivia.timeLimit)} timer` : 'no timer']
 }
 
 export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Profile }) {
@@ -333,10 +334,9 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                     </div>
                     <div className="setup-row">
                       <span>Clue timer</span>
-                      <select className="select select-sm" style={{ width: 120 }} value={room.settings.wheel.clueTimer} onChange={(e) => updateWheel({ clueTimer: Number(e.target.value) })} aria-label="Clue timer">
-                        {[0, 30, 45, 60, 90].map((v) => <option key={v} value={v}>{v === 0 ? 'Off' : `${v}s per clue`}</option>)}
-                      </select>
+                      <DurationField value={room.settings.wheel.clueTimer} onChange={(v) => updateWheel({ clueTimer: v })} label="Clue timer" />
                     </div>
+                    <div className="field-help">Custom length: type any number and pick seconds or minutes (up to 60 min). Set 0 for no timer.</div>
                     <div className="setup-block-inner">
                       <div className="row between" style={{ marginBottom: 6 }}>
                         <span className="field-label" style={{ margin: 0 }}>Wheel categories · {room.settings.wheel.clues.length}/{CLUE_DEFS.length}</span>
@@ -373,10 +373,9 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                     </div>
                     <div className="setup-row">
                       <span>Round timer</span>
-                      <select className="select select-sm" style={{ width: 120 }} value={room.settings.whos.timeLimit} onChange={(e) => updateWhos({ timeLimit: Number(e.target.value) })} aria-label="Round timer">
-                        {[0, 15, 20, 30, 45].map((v) => <option key={v} value={v}>{v === 0 ? 'Off' : `${v}s per round`}</option>)}
-                      </select>
+                      <DurationField value={room.settings.whos.timeLimit} onChange={(v) => updateWhos({ timeLimit: v })} label="Round timer" />
                     </div>
+                    <div className="field-help">Everyone answers at the same time. Guesses reveal together once all players lock in or time runs out — each correct guess earns a point. Type any number of seconds or minutes (0 = no timer).</div>
                     <ToggleRow checked={room.settings.whos.silhouetteColor} onChange={(v) => updateWhos({ silhouetteColor: v })} title="Colored silhouettes" desc="Off = pure black silhouettes. On = type-colored silhouettes." />
                     <ToggleRow checked={room.settings.whos.allowSuggestions} onChange={(v) => updateWhos({ allowSuggestions: v })} title="Spelling suggestions" desc="Typeahead suggestions while typing guesses." />
                     <ToggleRow checked={room.settings.whos.autoSubmit} onChange={(v) => updateWhos({ autoSubmit: v })} title="Auto-catch exact names" desc="On = correct spellings submit automatically. Off = press Enter / Catch." />
@@ -394,10 +393,9 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                     </div>
                     <div className="setup-row">
                       <span>Question timer</span>
-                      <select className="select select-sm" style={{ width: 120 }} value={room.settings.trivia.timeLimit} onChange={(e) => updateTrivia({ timeLimit: Number(e.target.value) })} aria-label="Question timer">
-                        {[0, 15, 20, 30, 45].map((v) => <option key={v} value={v}>{v === 0 ? 'Off' : `${v}s per question`}</option>)}
-                      </select>
+                      <DurationField value={room.settings.trivia.timeLimit} onChange={(v) => updateTrivia({ timeLimit: v })} label="Question timer" />
                     </div>
+                    <div className="field-help">Type any number of seconds or minutes (0 = no timer).</div>
                     <div className="field-label" style={{ marginTop: 6 }}>Categories · {room.settings.trivia.categories.length}/{TRIVIA_CATEGORIES.length}</div>
                     <div className="chips">
                       {TRIVIA_CATEGORIES.map((c) => {

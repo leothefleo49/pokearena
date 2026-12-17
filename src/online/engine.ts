@@ -7,7 +7,7 @@ import { findPokemon, randomOf } from '../lib/pokemon'
 import type {
   ChatMessage, HostRoomState, HostSession, OnlineGameType, OnlineGroup, OnlinePlayer, OnlineSettings, OnlineFormMode,
   PublicSession, RoomPublicState, TriviaHostSession, TriviaPublicQuestion, TriviaPublicReveal, TriviaPublicSession,
-  WheelHostSession, WheelLastEvent, WheelPublicSession, WhosHostSession, WhosPublicSession, WireMessage,
+  WheelHostSession, WheelLastEvent, WheelPublicSession, WhosGuessPublic, WhosHostSession, WhosPublicSession, WireMessage,
 } from './types'
 
 export interface EngineData { core: CoreData; details: DetailsData }
@@ -57,7 +57,7 @@ export function defaultOnlineSettings(): OnlineSettings {
       rounds: 5,
       imageMode: 'mixed',
       silhouetteColor: false,
-      timeLimit: 20,
+      timeLimit: 60,
       allowSuggestions: true,
       autoSubmit: true,
     },
@@ -92,7 +92,7 @@ export function sanitizeSettings(input: OnlineSettings, data: EngineData): Onlin
     wheel: {
       targetPoints: clampInt(w.targetPoints, 1, 10, 3),
       catchLimit,
-      clueTimer: clampInt(w.clueTimer, 0, 180, 0),
+      clueTimer: clampInt(w.clueTimer, 0, 3600, 0),
       clues: clues.length ? clues : [...DEFAULT_CLUE_IDS],
       allowSuggestions: !!w.allowSuggestions,
       autoSubmit: !!w.autoSubmit,
@@ -101,7 +101,7 @@ export function sanitizeSettings(input: OnlineSettings, data: EngineData): Onlin
       rounds: clampInt(wh.rounds, 3, 20, 5),
       imageMode: wh.imageMode === 'color' || wh.imageMode === 'silhouette' ? wh.imageMode : 'mixed',
       silhouetteColor: !!wh.silhouetteColor,
-      timeLimit: clampInt(wh.timeLimit, 0, 120, 20),
+      timeLimit: clampInt(wh.timeLimit, 0, 3600, 60),
       allowSuggestions: !!wh.allowSuggestions,
       autoSubmit: !!wh.autoSubmit,
     },
@@ -109,7 +109,7 @@ export function sanitizeSettings(input: OnlineSettings, data: EngineData): Onlin
       count: clampInt(tr.count, 3, 20, 8),
       categories: cats.length ? cats : TRIVIA_CATEGORIES.map((c) => c.id),
       difficulty,
-      timeLimit: clampInt(tr.timeLimit, 0, 120, 20),
+      timeLimit: clampInt(tr.timeLimit, 0, 3600, 20),
     },
   }
 }
@@ -449,40 +449,49 @@ function whosStartRound(pool: Pokemon[], group: OnlineGroup, settings: OnlineSet
     allowSuggestions: prev ? prev.public.allowSuggestions : cfg.allowSuggestions,
     autoSubmit: prev ? prev.public.autoSubmit : cfg.autoSubmit,
     imageId: secret.id, startedAt: now, timeLimit: prev ? prev.public.timeLimit : cfg.timeLimit,
-    lockedIds: [], roundWinnerId: null, revealedPokemonId: null, nextAt: null,
+    lockedIds: [], roundWinnerIds: [], revealedPokemonId: null, guesses: undefined, revealReason: undefined, nextAt: null,
   }
-  return { public: pub, secretId: secret.id, imageMode: prev ? prev.imageMode : cfg.imageMode, pool }
+  return { public: pub, secretId: secret.id, imageMode: prev ? prev.imageMode : cfg.imageMode, pool, answers: {} }
 }
 
-function whosReveal(hs: WhosHostSession, group: OnlineGroup, reason: 'correct' | 'timeout' | 'exhausted', winnerId: string | null, now: number, scores?: Record<string, number>): WhosHostSession {
+/** Reveal every locked guess at once, award a point to each correct player, then wait for the next round. */
+function whosReveal(hs: WhosHostSession, group: OnlineGroup, reason: 'all_answered' | 'timeout' | 'host', now: number): WhosHostSession {
   const pub = hs.public
-  const sc = scores || pub.scores
+  const scores = { ...pub.scores }
+  const guesses: Record<string, WhosGuessPublic> = {}
+  const roundWinnerIds: string[] = []
+  for (const [pid, answer] of Object.entries(hs.answers)) {
+    if (!group.playerIds.includes(pid)) continue
+    guesses[pid] = answer
+    if (answer.correct) {
+      roundWinnerIds.push(pid)
+      scores[pid] = (scores[pid] || 0) + 1
+    }
+  }
   const isLast = pub.round >= pub.totalRounds
-  const finished = isLast
   return {
-    ...hs,
+    ...hs, answers: {},
     public: {
-      ...pub, scores: sc, status: 'revealed', roundWinnerId: winnerId, revealedPokemonId: hs.secretId,
-      revealReason: reason, finished, winnerIds: finished ? topIds(sc, group.playerIds) : [],
-      nextAt: finished ? null : now + 5500,
+      ...pub, scores, status: 'revealed', roundWinnerIds, guesses, revealedPokemonId: hs.secretId,
+      revealReason: reason, finished: isLast, winnerIds: isLast ? topIds(scores, group.playerIds) : [],
+      nextAt: isLast ? null : now + 6000,
     },
   }
 }
 
-function whosApplyGuess(hs: WhosHostSession, group: OnlineGroup, playerId: string, text: string, now: number): WhosHostSession {
+function whosApplyGuess(hs: WhosHostSession, group: OnlineGroup, playerId: string, text: string, _now: number): WhosHostSession {
   const pub = hs.public
   if (pub.status !== 'answering' || pub.finished) return hs
   if (!group.playerIds.includes(playerId) || pub.lockedIds.includes(playerId)) return hs
   const match = findPokemon(hs.pool, text)
   if (!match) return hs
-  if (match.id === hs.secretId) {
-    const scores = { ...pub.scores, [playerId]: (pub.scores[playerId] || 0) + 1 }
-    return whosReveal(hs, group, 'correct', playerId, now, scores)
-  }
+  const answer: WhosGuessPublic = { pokemonId: match.id, name: match.display, correct: match.id === hs.secretId }
+  const answers = { ...hs.answers, [playerId]: answer }
   const lockedIds = [...pub.lockedIds, playerId]
-  const updated = { ...hs, public: { ...pub, lockedIds } }
+  const updated: WhosHostSession = { ...hs, answers, public: { ...pub, lockedIds } }
+  // Do not reveal yet — everyone gets to answer. Reveal together when all players are in.
   if (group.playerIds.every((id) => lockedIds.includes(id))) {
-    return whosReveal(updated, group, 'exhausted', null, now)
+    return whosReveal(updated, group, 'all_answered', _now)
   }
   return updated
 }
@@ -496,11 +505,11 @@ function whosTick(hs: WhosHostSession, group: OnlineGroup, now: number, offline:
     return hs
   }
   if (pub.timeLimit > 0 && now - pub.startedAt >= pub.timeLimit * 1000) {
-    return whosReveal(hs, group, 'timeout', null, now)
+    return whosReveal(hs, group, 'timeout', now)
   }
   const eligible = group.playerIds.filter((id) => !offline.has(id))
   if (eligible.length === 0 || eligible.every((id) => pub.lockedIds.includes(id))) {
-    return whosReveal(hs, group, 'exhausted', null, now)
+    return whosReveal(hs, group, 'all_answered', now)
   }
   return hs
 }
@@ -655,6 +664,8 @@ function advanceSession(s: HostSession, group: OnlineGroup, data: EngineData, no
     return s
   }
   if (isWhosSession(s)) {
+    // Host can reveal early during the answering phase, then advance after a reveal.
+    if (s.public.status === 'answering' && !s.public.finished) return whosReveal(s, group, 'host', now)
     if (s.public.status === 'revealed' && !s.public.finished) return whosStartRound(s.pool, group, settingsFromWhos(s), now, s)
     return s
   }
