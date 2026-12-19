@@ -44,7 +44,7 @@ export default function GamesPage() {
     {
       to: '/play/wheel', eyebrow: 'From the video', title: 'Secret Pokémon: Wheel of Clues', badge: '27 clue types',
       desc: 'One secret Pokémon, one wheel of clue categories. Spin for its color, egg group, weight, a level-up move, a 5-word Pokédex excerpt, a random letter, its cry and more. Winner bans a category from the wheel. Memory mode is ON by default — turn it off to keep every previous clue visible in a numbered list.',
-      bullets: ['Color, egg group, types, stats, moves, cry, dex snippet, letter…', 'Memory mode ON/OFF — show all previous clues clearly whenever you want', 'Solo or local party up to 32 · online solo or with friends'],
+      bullets: ['Color, egg group, types, stats, moves, cry, dex snippet, letter…', 'Memory mode ON/OFF — show all previous clues clearly whenever you want', 'Online: 1 clue per round, 1 hidden guess each, guesses reveal together · solo too'],
       tags: [{ label: 'Deduction', icon: <Disc3 size={12} /> }, { label: 'Local party', icon: <Users size={12} /> }, { label: '27 clue types', icon: <Sparkles size={12} /> }],
       icon: <Disc3 />, tone: '#c084fc', artId: 720, artTypes: ['psychic', 'ghost'],
     },

@@ -20,7 +20,7 @@ import { ImageModePicker } from '../components/ImageModePicker'
 import { PresetPicker } from '../components/SetupPresets'
 
 const GAME_CARDS: { id: OnlineGameType; title: string; shortTitle: string; shortDesc: string; desc: string; icon: React.ReactNode; tone: string }[] = [
-  { id: 'wheel', title: 'Secret Pokémon: Wheel of Clues', shortTitle: 'Wheel of Clues', shortDesc: 'Race for clues together — nobody sits out.', desc: 'Spin clues, guess as often as you like. Everyone stays in until someone catches the secret.', icon: <Disc3 />, tone: '#c084fc' },
+  { id: 'wheel', title: 'Secret Pokémon: Wheel of Clues', shortTitle: 'Wheel of Clues', shortDesc: 'One clue, one hidden guess each.', desc: 'One clue per round and one hidden guess per player — all guesses reveal together once everyone has locked in.', icon: <Disc3 />, tone: '#c084fc' },
   { id: 'whos', title: 'Who’s That Pokémon?', shortTitle: 'Who’s That?', shortDesc: 'Everyone guesses at once, reveals together.', desc: 'Everyone locks in one hidden guess at once — guesses and the answer reveal together when all are done.', icon: <Eye />, tone: '#38bdf8' },
   { id: 'trivia', title: 'Trivia Blitz', shortTitle: 'Trivia Blitz', shortDesc: 'Same questions, fastest correct wins.', desc: 'Everyone answers the same generated questions — fastest correct answers score more.', icon: <Brain />, tone: '#fbbf24' },
 ]
@@ -42,20 +42,21 @@ function gameRulesInfo(s: OnlineSettings): GameRulesInfo {
       name: 'Secret Pokémon: Wheel of Clues',
       facts: [
         `First to ${w.targetPoints} point${w.targetPoints === 1 ? '' : 's'}`,
-        'Unlimited guesses for everyone',
-        w.clueTimer ? `New clue every ${formatDuration(w.clueTimer)}` : 'Clues spun manually by any player',
+        '1 clue per round · 1 hidden guess each',
+        w.clueTimer ? `${formatDuration(w.clueTimer)} guess timer per clue` : 'No guess timer',
         `${w.clues.length} of ${CLUE_DEFS.length} clue categories`,
         w.memoryMode ? 'Memory mode ON — newest clue only' : 'Memory mode OFF — all clues shown',
         w.allowSuggestions ? 'Spelling suggestions on' : 'Spelling suggestions off',
       ],
       bullets: [
-        'Everyone (or just you, solo) can guess at the same time, as often as they like.',
-        'A wrong guess only shows “not it” — nobody is eliminated and the answer is never revealed.',
-        'The wheel never runs out of clues: any player can spin, and categories recycle if needed.',
+        'Each round shows one new clue. Every player gets one hidden guess for that clue — no re-guessing the same clue.',
+        'Nobody sees anyone else’s guess until every player has locked in (or the guess timer runs out). Then all guesses for that clue reveal together.',
+        'If nobody is right, nobody is eliminated and the secret stays hidden: the host clicks Next clue for another clue about the same Pokémon.',
+        'A correct guess scores +1 and reveals the secret. When someone reaches the target score the game ends; otherwise the host clicks Next round for a fresh secret.',
         w.memoryMode
-          ? 'Memory mode is ON: only the newest clue stays on screen during a round, so remember earlier clues. The host can turn it off live to show every previous clue.'
-          : 'Memory mode is OFF: every previous clue stays visible in a clear numbered “All previous clues” list during the round.',
-        'Only a correct guess ends the round (+1 point). After the reveal, the host clicks Next round.',
+          ? 'Memory mode is ON: only the newest clue stays on screen during a clue, so remember earlier clues. The host can turn it off live to show every previous clue.'
+          : 'Memory mode is OFF: every previous clue stays visible in a clear numbered “All previous clues” list during the clue.',
+        'Reveal screens never auto-advance — they wait for the host to click Next clue or Next round.',
       ],
     }
   }
@@ -111,18 +112,18 @@ const ALL_TRIVIA_CATEGORIES: TriviaCategory[] = TRIVIA_CATEGORIES.map((c) => c.i
 const WHEEL_PRESETS: OnlinePresetDef[] = [
   {
     id: 'classic', title: 'Classic', icon: <Trophy size={15} />,
-    desc: 'First to 3 · unlimited guesses · clues spun manually by anyone · classic categories',
+    desc: 'First to 3 · 1 clue per round · 1 hidden guess each, revealed together · classic categories',
     wheel: { targetPoints: 3, clueTimer: 0, clues: [...DEFAULT_CLUE_IDS], allowSuggestions: false },
   },
   {
-    id: 'timed', title: 'Timed clues', icon: <Timer size={15} />,
-    desc: 'First to 5 · a new clue spins automatically every 30 seconds · classic categories',
+    id: 'timed', title: 'Timed guesses', icon: <Timer size={15} />,
+    desc: 'First to 5 · 30-second guess timer per clue · 1 hidden guess each · classic categories',
     wheel: { targetPoints: 5, clueTimer: 30, clues: [...DEFAULT_CLUE_IDS], allowSuggestions: false },
   },
   {
     id: 'marathon', title: 'Marathon', icon: <Sparkles size={15} />,
-    desc: 'First to 7 · a clue every 15 seconds · all 27 categories · spelling suggestions on',
-    wheel: { targetPoints: 7, clueTimer: 15, clues: CLUE_DEFS.map((c) => c.id), allowSuggestions: true },
+    desc: 'First to 7 · 30-second guess timer per clue · 1 hidden guess each · all 27 categories · suggestions on',
+    wheel: { targetPoints: 7, clueTimer: 30, clues: CLUE_DEFS.map((c) => c.id), allowSuggestions: true },
   },
 ]
 
@@ -555,22 +556,22 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                           <Segmented value={room.settings.wheel.targetPoints} onChange={(v) => updateWheel({ targetPoints: v })} options={[3, 5, 7].map((v) => ({ value: v, label: String(v) }))} />
                         </div>
                         <div className="setup-row">
-                          <span>Clue timer</span>
-                          <DurationField value={room.settings.wheel.clueTimer} onChange={(v) => updateWheel({ clueTimer: v })} label="Clue timer" />
+                          <span>Guess timer</span>
+                          <DurationField value={room.settings.wheel.clueTimer} onChange={(v) => updateWheel({ clueTimer: v })} label="Guess timer" />
                         </div>
-                        <div className="field-help">Custom length: any number, seconds or minutes (up to 60 min). Set 0 to let anyone spin clues manually.</div>
+                        <div className="field-help">Time each player gets to lock in their one hidden guess for this clue. When it runs out, guesses reveal together (missing players count as no guess). Any number, seconds or minutes up to 60 min; 0 = no timer.</div>
                         <ToggleRow
                           checked={room.settings.wheel.memoryMode !== false}
                           onChange={(v) => updateWheel({ memoryMode: v })}
                           title={room.settings.wheel.memoryMode !== false ? 'Memory mode: ON (default)' : 'Memory mode: OFF'}
                           desc={room.settings.wheel.memoryMode !== false
-                            ? 'Only the newest clue stays on screen during a round — earlier clues are hidden, so remember them. Turn off to show every previous clue.'
-                            : 'Every previous clue stays visible in a clear numbered list during the round, so nobody has to remember earlier clues.'}
+                            ? 'Only the newest clue stays on screen during a clue — earlier clues are hidden, so remember them. Turn off to show every previous clue.'
+                            : 'Every previous clue stays visible in a clear numbered list during the clue, so nobody has to remember earlier clues.'}
                           icon={<Brain size={15} />}
                         />
                         <div className="alert alert-info" style={{ fontSize: 12 }}>
                           <Disc3 size={15} />
-                          <span><strong>Everyone guesses freely.</strong> Wrong guesses never eliminate or reveal — the wheel recycles clues forever and only a correct guess ends the round. Reveal screens wait for the host to press <b>Next round</b>.</span>
+                          <span><strong>One clue per round, one hidden guess each.</strong> Nobody sees anyone else’s guess until every player has locked in (or the timer runs out) — then all guesses reveal together. A wrong guess never eliminates anyone and the secret stays hidden: the host clicks <b>Next clue</b> for another clue about the same Pokémon. Only a correct guess ends the secret (or click <b>Next round</b> for a fresh secret).</span>
                         </div>
                         <div className="setup-block-inner">
                           <div className="row between" style={{ marginBottom: 6 }}>
@@ -592,7 +593,7 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
                           </div>
                           {room.settings.wheel.clues.length === 0 && <div className="field-help" style={{ color: 'var(--warn)' }}>Enable at least one clue category.</div>}
                         </div>
-                        <ToggleRow checked={room.settings.wheel.allowSuggestions} onChange={(v) => updateWheel({ allowSuggestions: v })} title="Spelling suggestions" desc="Suggestions only fill the guess box — Enter or Catch it always submits. Off = harder." />
+                        <ToggleRow checked={room.settings.wheel.allowSuggestions} onChange={(v) => updateWheel({ allowSuggestions: v })} title="Spelling suggestions" desc="Suggestions only fill the guess box — Enter or Lock in guess always submits. Off = harder." />
                       </>
                     )}
                     {room.settings.gameType === 'whos' && (
@@ -767,7 +768,7 @@ export function OnlineLobby({ api, profile }: { api: OnlineRoomApi; profile: Pro
           <div className="card card-pad">
             <div className="card-title" style={{ marginBottom: 8 }}><Target /> Tonight’s line-up</div>
             <div className="summary-list compact">
-              <div><span>Wheel of Clues</span><strong>Race to the target score — everyone guesses freely, clues never run out.</strong></div>
+              <div><span>Wheel of Clues</span><strong>One clue per round, one hidden guess each — guesses reveal together once everyone is locked in.</strong></div>
               <div><span>Who’s That Pokémon?</span><strong>Everyone locks one hidden guess at once; all guesses reveal together.</strong></div>
               <div><span>Trivia Blitz</span><strong>Same questions for everyone; fastest correct answers score more.</strong></div>
             </div>

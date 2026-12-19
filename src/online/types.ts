@@ -74,24 +74,28 @@ export interface OnlineGroup {
   gamelessFallback?: boolean
 }
 
-export interface WheelLastEvent {
-  id: string
-  kind: 'wrong' | 'correct' | 'roundLost'
-  playerId?: string
-  guessId?: number
-  guessName?: string
-  at: number
+export interface WheelGuessPublic {
+  pokemonId: number
+  name: string
+  correct: boolean
 }
 
+/**
+ * Online Wheel of Clues public session.
+ * Flow per clue: status 'active' (players lock one hidden guess each) → guesses reveal together:
+ *   - at least one correct → status 'roundOver' (secret + scores revealed; host clicks Next round)
+ *   - nobody correct     → status 'revealed' (secret stays hidden; host clicks Next clue)
+ */
 export interface WheelPublicSession {
   game: 'wheel'
   groupId: string
   round: number
-  status: 'active' | 'roundOver'
+  status: 'active' | 'revealed' | 'roundOver'
   finished: boolean
   winnerIds: string[]
   targetPoints: number
   catchLimit: number
+  /** Per-clue guess timer in seconds; 0 = off (waits for everyone or host reveal). */
   clueTimer: number
   allowSuggestions: boolean
   memoryMode: boolean
@@ -100,11 +104,15 @@ export interface WheelPublicSession {
   catchesLeft: Record<string, number>
   clues: RevealedClue[]
   lastClueAt: number
-  roundWinnerId: string | null
+  roundWinnerIds: string[]
   roundLost: boolean
   revealedPokemonId: number | null
   nextAt: number | null
-  lastEvent?: WheelLastEvent
+  /** Players who already locked in their one hidden guess for the current clue. */
+  lockedIds: string[]
+  /** Populated only after the current clue's guesses are revealed together. */
+  guesses?: Record<string, WheelGuessPublic>
+  revealReason?: 'all_guessed' | 'timeout' | 'host'
 }
 
 export interface WhosGuessPublic {
@@ -204,6 +212,8 @@ export interface WheelHostSession {
   bannedClues: ClueCategoryId[]
   enabledClues: ClueCategoryId[]
   pool: Pokemon[]
+  /** Hidden guesses collected while the current clue is active. Never published before reveal. */
+  answers: Record<string, WheelGuessPublic>
 }
 
 export interface WhosHostSession {

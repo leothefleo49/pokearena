@@ -9,7 +9,7 @@ import { useApp, type Profile } from '../store/AppStore'
 import type { OnlineRoomApi } from './useOnlineRoom'
 import { buildOnlinePool } from './engine'
 import type {
-  OnlineGroup, OnlinePlayer, OnlineSettings, RoomPublicState, TriviaPublicSession, WheelPublicSession, WhosPublicSession,
+  OnlineGroup, OnlinePlayer, OnlineSettings, RoomPublicState, TriviaPublicSession, WheelGuessPublic, WheelPublicSession, WhosPublicSession,
 } from './types'
 import { GameShell } from '../components/GameShell'
 import { Typeahead } from '../components/Typeahead'
@@ -111,7 +111,7 @@ export function OnlinePlay({ api, profile }: { api: OnlineRoomApi; profile: Prof
   }
 
   const roundMeta = session.game === 'wheel'
-    ? <span className="pill"><Disc3 /> Round {session.round}</span>
+    ? <span className="pill"><Disc3 /> Secret {session.round} · Clue {session.clues.length}</span>
     : session.game === 'whos'
       ? <span className="pill"><Eye /> Round {session.round}/{session.totalRounds}</span>
       : <span className="pill"><BookOpen /> Question {session.index + 1}/{session.total}</span>
@@ -151,7 +151,7 @@ export function OnlinePlay({ api, profile }: { api: OnlineRoomApi; profile: Prof
           session={session} group={group} players={room.players} meId={myId} isHost={isHost} now={tNow}
           core={core} details={details} roomSettings={room.settings} roomCode={room.code}
           onSubmit={(payload) => api.submitAction(payload)} onAdvance={() => api.advanceGroup(group.id)}
-          onSpin={() => api.spinClue(group.id)} onLobby={() => api.returnToLobby()} onLeave={() => api.leaveRoom()}
+          onLobby={() => api.returnToLobby()} onLeave={() => api.leaveRoom()}
         />
       )}
       {session.game === 'whos' && (
@@ -181,8 +181,8 @@ function HostGroupStrip({ room, onAdvance }: { room: RoomPublicState; onAdvance:
         <span className="pill pill-accent"><Crown size={12} /> Host controls</span>
         {room.groups.map((g) => {
           const s = room.sessions[g.id]
-          const waiting = !!s && !s.finished && ((s.game === 'wheel' && s.status === 'roundOver') || (s.game !== 'wheel' && s.status === 'revealed'))
-          const label = !s ? 'No session' : s.finished ? 'Finished' : waiting ? 'Waiting to advance' : s.game === 'wheel' ? `Active · round ${s.round}` : s.game === 'whos' ? `Round ${s.round}/${s.totalRounds}` : `Question ${s.index + 1}/${s.total}`
+          const waiting = !!s && !s.finished && ((s.game === 'wheel' && (s.status === 'revealed' || s.status === 'roundOver')) || (s.game !== 'wheel' && s.status === 'revealed'))
+          const label = !s ? 'No session' : s.finished ? 'Finished' : waiting ? 'Waiting to advance' : s.game === 'wheel' ? `Secret ${s.round} · clue ${s.clues.length}` : s.game === 'whos' ? `Round ${s.round}/${s.totalRounds}` : `Question ${s.index + 1}/${s.total}`
           return (
             <span key={g.id} className="pill">
               <strong>{g.name}</strong> · {g.playerIds.length}p · {label}
@@ -354,8 +354,51 @@ function OnlineResult({
 /* Wheel of Clues — online                                             */
 /* ------------------------------------------------------------------ */
 
+/** Everyone's guesses for the current clue — only rendered after the guesses are revealed together. */
+function WheelGuessRows({
+  guesses, group, players, meId, clueNumber,
+}: {
+  guesses?: Record<string, WheelGuessPublic>
+  group: OnlineGroup
+  players: OnlinePlayer[]
+  meId: string
+  clueNumber: number
+}) {
+  const gmap = guesses || {}
+  return (
+    <div className="whos-guess-reveal">
+      <div className="field-label" style={{ marginBottom: 6 }}><Eye size={13} /> Guesses for clue {clueNumber} — revealed together</div>
+      <div className="whos-guess-list">
+        {group.playerIds.map((pid) => {
+          const p = players.find((x) => x.id === pid)
+          if (!p) return null
+          const g = gmap[pid]
+          return (
+            <div key={pid} className={`whos-guess-item ${g?.correct ? 'correct' : 'wrong'}`}>
+              <span className="whos-guess-who">
+                <span className="lobby-avatar" style={{ width: 26, height: 26, borderColor: p.color, borderRadius: 8 }}><AvatarGlyph id={p.avatar} size={14} /></span>
+                <strong>{p.name}{pid === meId ? ' (you)' : ''}</strong>
+              </span>
+              <span className="whos-guess-answer">
+                {g ? (
+                  <><PokemonImage id={g.pokemonId} style="pixel" className="review-thumb" decorative /><strong>{g.name}</strong></>
+                ) : (
+                  <span className="muted">No guess locked in</span>
+                )}
+              </span>
+              <span className={`pill ${g?.correct ? 'pill-good' : g ? 'pill-bad' : ''}`}>
+                {g?.correct ? <><Check size={11} /> +1 point</> : g ? <><X size={11} /> Not quite</> : <><Clock size={11} /> No guess</>}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function WheelOnline({
-  session, group, players, meId, isHost, now, core, details, roomSettings, roomCode, onSubmit, onAdvance, onSpin, onLobby, onLeave,
+  session, group, players, meId, isHost, now, core, details, roomSettings, roomCode, onSubmit, onAdvance, onLobby, onLeave,
 }: {
   session: WheelPublicSession
   group: OnlineGroup
@@ -369,7 +412,6 @@ function WheelOnline({
   roomCode: string
   onSubmit: (payload: Record<string, unknown>) => void
   onAdvance: () => void
-  onSpin: () => void
   onLobby: () => void
   onLeave: () => void
 }) {
@@ -378,18 +420,31 @@ function WheelOnline({
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [submittedName, setSubmittedName] = useState('')
   const [shake, setShake] = useState(0)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const latest = session.clues[session.clues.length - 1]
-  // Also re-enable the input after a wrong guess (lastEvent changes) so both players can keep guessing.
-  const cluesSig = `${session.round}-${session.clues.length}-${session.status}-${session.lastClueAt}-${session.lastEvent?.id || ''}`
+  const locked = session.lockedIds.includes(meId)
+  const clueKey = `${session.round}-${session.clues.length}`
+  const stateSig = `${clueKey}-${session.status}-${session.lockedIds.join(',')}-${session.lastClueAt}`
 
+  // New clue or new secret: clear local input / submitted label.
+  useEffect(() => {
+    setInput('')
+    setError('')
+    setPending(false)
+    setSubmittedName('')
+  }, [clueKey])
+
+  // Status / lock changes: clear pending and focus the input when it's the player's turn to guess.
   useEffect(() => {
     setPending(false)
     setError('')
-    if (session.status === 'active') window.setTimeout(() => inputRef.current?.focus(), 80)
+    if (session.status === 'active' && !session.lockedIds.includes(meId)) {
+      window.setTimeout(() => inputRef.current?.focus(), 80)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cluesSig])
+  }, [stateSig])
 
   // Try to play a freshly revealed cry clue.
   useEffect(() => {
@@ -401,6 +456,7 @@ function WheelOnline({
   }, [latest?.audioId, session.clues.length, session.round])
 
   function submit(match: Pokemon | null, raw: string) {
+    if (session.status !== 'active' || locked || pending) return
     if (!match) {
       setError(raw.trim() ? `“${raw.trim()}” isn’t a Pokémon in this game’s pool — check the spelling.` : 'Type a Pokémon name first.')
       setShake((s) => s + 1)
@@ -409,6 +465,7 @@ function WheelOnline({
     setError('')
     setPending(true)
     setInput('')
+    setSubmittedName(match.display)
     onSubmit({ kind: 'wheel_guess', text: match.display })
   }
 
@@ -418,9 +475,9 @@ function WheelOnline({
     return (
       <OnlineResult sessionKind="wheel" winnerIds={session.winnerIds} group={group} players={players} scores={session.scores} meId={meId} isHost={isHost} onLobby={onLobby} onLeave={onLeave} note={`First to ${session.targetPoints} points takes the room.`}>
         {secret && (
-          <div className="card card-pad">
-            <div className="card-title" style={{ marginBottom: 10 }}><Sparkles /> Final secret Pokémon</div>
-            <div className="roundover-main">
+          <div className="card card-pad clue-board">
+            <div className="card-title" style={{ marginBottom: 2 }}><Sparkles /> Final secret Pokémon</div>
+            <div className="roundover-main" style={{ marginTop: 0 }}>
               <div className="roundover-art"><PokemonImage pokemon={secret} className="reveal-art" loading="eager" alt={secret.display} /></div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h3 className="reveal-name">{secret.display}</h3>
@@ -429,6 +486,7 @@ function WheelOnline({
                 {fl && <p className="reveal-flavor" style={{ marginTop: 8 }}>“{fl.text}”<span>— {fl.version} Pokédex</span></p>}
               </div>
             </div>
+            <WheelGuessRows guesses={session.guesses} group={group} players={players} meId={meId} clueNumber={session.clues.length} />
           </div>
         )}
       </OnlineResult>
@@ -438,15 +496,22 @@ function WheelOnline({
   if (session.status === 'roundOver') {
     const secret = session.revealedPokemonId != null ? core.pokemon.find((p) => p.id === session.revealedPokemonId) : null
     const fl = secret ? latestFlavor(details, secret.speciesId) : null
+    const winnerNames = session.roundWinnerIds.map((id) => playerName(players, id))
+    const winnerLine = winnerNames.length === 1
+      ? `${winnerNames[0]} caught it!`
+      : winnerNames.length > 1
+        ? `${winnerNames.slice(0, -1).join(', ')} & ${winnerNames[winnerNames.length - 1]} all caught it!`
+        : 'Someone caught it!'
+    const reasonText = session.revealReason === 'timeout' ? 'the guess timer ran out' : session.revealReason === 'host' ? 'the host revealed early' : 'everyone locked in'
     return (
       <div className="online-game">
         <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} max={session.targetPoints} />
-        <div className="card card-pad wheel-roundover">
-          <div className={`reveal-banner ${session.roundWinnerId ? 'good' : 'bad'}`}>
-            {session.roundWinnerId ? <Check /> : <X />}
+        <div className="card card-pad wheel-roundover clue-board">
+          <div className="reveal-banner good">
+            <Check />
             <div>
-              <strong>{session.roundWinnerId ? `${playerName(players, session.roundWinnerId)} caught it!` : 'Nobody caught this one!'}</strong>
-              <small>{session.roundWinnerId ? `Round ${session.round}: found with ${session.clues.length} clue${session.clues.length === 1 ? '' : 's'} on the board.` : 'The secret slips away — a new one is on the way.'}</small>
+              <strong>{winnerLine}</strong>
+              <small>Secret round {session.round} · found on clue {session.clues.length} · {reasonText}</small>
             </div>
           </div>
           {secret && (
@@ -464,27 +529,29 @@ function WheelOnline({
               </div>
             </div>
           )}
+          <WheelGuessRows guesses={session.guesses} group={group} players={players} meId={meId} clueNumber={session.clues.length} />
           <div className="roundover-clues">
             {session.clues.map((c, i) => (
-              <span key={i} className="clue-token" style={{ ['--clue-color' as string]: CLUE_BY_ID[c.cat].color }}><ClueIcon name={c.icon} size={12} /> {c.label}: <strong>{c.value}</strong></span>
+              <span key={i} className="clue-token" style={{ ['--clue-color' as string]: CLUE_BY_ID[c.cat].color }}><ClueIcon name={c.icon} size={12} /> Clue {i + 1}: {c.label} — <strong>{c.value}</strong></span>
             ))}
           </div>
           <div className="round-scores">
             {group.playerIds.map((pid) => {
               const p = players.find((x) => x.id === pid)
               if (!p) return null
+              const won = session.roundWinnerIds.includes(pid)
               return (
-                <div key={pid} className={`round-score-row ${session.roundWinnerId === pid ? 'win' : ''}`}>
+                <div key={pid} className={`round-score-row ${won ? 'win' : ''}`}>
                   <span className="score-dot" style={{ ['--pc' as string]: p.color }} />
                   <strong>{p.name}{pid === meId ? ' (you)' : ''}</strong>
-                  <span className="muted">{session.roundWinnerId === pid ? '+1 point' : '—'}</span>
+                  <span className="muted">{won ? '+1 point' : '—'}</span>
                   <span className="mono" style={{ marginLeft: 'auto', fontWeight: 700 }}>{session.scores[pid] || 0} / {session.targetPoints}</span>
                 </div>
               )
             })}
           </div>
           <div className="online-wait-row">
-            <span className="pill"><Clock size={12} /> {isHost ? 'Take your time — start the next round when ready.' : 'Waiting for the host to start the next round…'}</span>
+            <span className="pill"><Clock size={12} /> {isHost ? 'Take your time — start a fresh secret when ready.' : 'Waiting for the host to start the next round…'}</span>
             {isHost ? (
               <button className="btn btn-primary btn-lg" onClick={onAdvance}>Next round <ArrowRight /></button>
             ) : <span className="muted" style={{ fontSize: 12.5 }}>Nothing auto-advances — the reveal stays until the host clicks Next round.</span>}
@@ -494,36 +561,96 @@ function WheelOnline({
     )
   }
 
-  const event = session.lastEvent
-  const eventAge = event ? now - event.at : 1e9
-  const showWrong = event && event.kind === 'wrong' && eventAge < 9000 && eventAge > -1500
+  if (session.status === 'revealed') {
+    const reasonText = session.revealReason === 'timeout' ? 'the guess timer ran out' : session.revealReason === 'host' ? 'the host revealed early' : 'everyone locked in'
+    return (
+      <div className="online-game">
+        <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} max={session.targetPoints} />
+        <div className="wheel-layout">
+          <section className="wheel-panel">
+            <div className="card card-pad online-wheel-side">
+              <div className="online-wheel-illu"><Disc3 size={54} /></div>
+              <div className="eyebrow" style={{ justifyContent: 'center', display: 'flex' }}>Secret still hidden · Clue {session.clues.length}</div>
+              <div className="online-catch-list">
+                {group.playerIds.map((pid) => {
+                  const p = players.find((x) => x.id === pid)
+                  if (!p) return null
+                  const guessed = !!session.guesses?.[pid]
+                  return (
+                    <div key={pid} className="online-catch-row">
+                      <span className="score-dot" style={{ ['--pc' as string]: p.color }} />
+                      <strong>{p.name}{pid === meId ? ' (you)' : ''}</strong>
+                      <span className={`pill ${guessed ? '' : 'pill-warn'}`} style={{ marginLeft: 'auto', fontSize: 10.5 }}>{guessed ? <><Check size={11} /> Guessed</> : <><Clock size={11} /> No guess</>}</span>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="field-help">Nobody named the secret on this clue — it stays hidden. Both guesses reveal together, then the host spins another clue for the same Pokémon.</div>
+            </div>
+          </section>
+          <section className="wheel-main">
+            {session.clues.length > 0 && (
+              <ClueBoardOnline
+                clues={session.clues}
+                memoryMode={session.memoryMode !== false}
+                onToggleMemory={isHost ? () => onSubmit({ kind: 'wheel_memory', enabled: session.memoryMode === false }) : undefined}
+                onPlayCry={() => { /* audio already handled in board */ }}
+              />
+            )}
+            <div className="card card-pad clue-board wheel-miss-card">
+              <div className="reveal-banner bad">
+                <X />
+                <div>
+                  <strong>Nobody caught it on clue {session.clues.length}!</strong>
+                  <small>Guesses revealed together because {reasonText} — the secret is still hidden.</small>
+                </div>
+              </div>
+              <WheelGuessRows guesses={session.guesses} group={group} players={players} meId={meId} clueNumber={session.clues.length} />
+              <div className="online-wait-row">
+                <span className="pill"><Clock size={12} /> {isHost ? 'Spin another clue for the same secret when ready.' : 'Waiting for the host to spin the next clue…'}</span>
+                {isHost ? (
+                  <button className="btn btn-primary btn-lg" onClick={onAdvance}><Disc3 /> Next clue <ArrowRight /></button>
+                ) : <span className="muted" style={{ fontSize: 12.5 }}>Nothing auto-advances — the host spins the next clue for the same Pokémon.</span>}
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    )
+  }
+
+  // status === 'active': current clue is live; each player locks one hidden guess.
   const clueTimerMs = session.clueTimer > 0 ? session.clueTimer * 1000 : 0
   const clueRemaining = clueTimerMs > 0 ? session.lastClueAt + clueTimerMs - now : 0
+  const allLocked = group.playerIds.every((id) => session.lockedIds.includes(id))
 
   return (
     <div className="online-game">
       <ScoreStrip group={group} players={players} scores={session.scores} meId={meId} max={session.targetPoints} />
-      {clueTimerMs > 0 && <TimeBar remainingMs={clueRemaining} totalMs={clueTimerMs} label="Next clue spins in" hint="Either player can spin early" />}
+      {clueTimerMs > 0 && <TimeBar remainingMs={clueRemaining} totalMs={clueTimerMs} label="Time to lock in a guess" hint={`${formatDuration(session.clueTimer)} per clue`} />}
 
       <div className="wheel-layout">
         <section className="wheel-panel">
           <div className="card card-pad online-wheel-side">
             <div className="online-wheel-illu"><Disc3 size={54} /></div>
-            <div className="eyebrow" style={{ justifyContent: 'center', display: 'flex' }}>Round {session.round} · {session.clues.length} clue{session.clues.length === 1 ? '' : 's'}</div>
+            <div className="eyebrow" style={{ justifyContent: 'center', display: 'flex' }}>Secret round {session.round} · Clue {session.clues.length}</div>
             <div className="online-catch-list">
               {group.playerIds.map((pid) => {
                 const p = players.find((x) => x.id === pid)
                 if (!p) return null
+                const done = session.lockedIds.includes(pid)
                 return (
                   <div key={pid} className="online-catch-row">
                     <span className="score-dot" style={{ ['--pc' as string]: p.color }} />
                     <strong>{p.name}{pid === meId ? ' (you)' : ''}</strong>
-                    <span className="pill" style={{ marginLeft: 'auto', fontSize: 10.5 }}><Target size={11} /> Guessing</span>
+                    <span className={`pill ${done ? 'pill-good' : ''}`} style={{ marginLeft: 'auto', fontSize: 10.5 }}>
+                      {done ? <><Check size={11} /> Locked in</> : <><Clock size={11} /> Guessing…</>}
+                    </span>
                   </div>
                 )
               })}
             </div>
-            <div className="field-help">Everyone can guess at any time, as often as they like. Wrong guesses never eliminate anyone and the wheel never runs out of clues — only a correct catch ends the round.</div>
+            <div className="field-help">One clue per round and one hidden guess per player. Nobody sees anyone else’s guess until every player has locked in (or the guess timer runs out) — then all guesses reveal together. Wrong guesses never eliminate anyone or reveal the secret.</div>
           </div>
         </section>
 
@@ -543,18 +670,41 @@ function WheelOnline({
             </div>
           )}
 
-          {showWrong && event && (
-            <div className="alert alert-warn">
-              <Target size={15} />
-              <span><strong>{event.playerId === meId ? 'You' : playerName(players, event.playerId)}</strong> guessed {event.guessName} — not it. Keep guessing or spin another clue!</span>
+          {locked || pending ? (
+            <div className="card card-pad wheel-guess-card online-locked-card">
+              <div className="online-locked">
+                <div className="trivia-explain-icon">{pending && !locked ? <Loader2 className="spin-icon" /> : <Check />}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <strong>{pending && !locked ? 'Locking in your guess…' : 'Guess locked in!'}</strong>
+                  <p>
+                    {pending && !locked
+                      ? 'Sending your one hidden guess for this clue to the host.'
+                      : <>{submittedName ? <>You guessed <b>{submittedName}</b>. </> : <>Your guess is locked in. </>}It stays hidden until everyone has guessed — then all guesses reveal together.</>}
+                  </p>
+                  <div className="row wrap" style={{ marginTop: 10, gap: 6 }}>
+                    {group.playerIds.map((pid) => {
+                      const p = players.find((x) => x.id === pid)
+                      if (!p) return null
+                      const done = session.lockedIds.includes(pid)
+                      return <span key={pid} className={`pill ${done ? 'pill-good' : ''}`}>{done ? <Check size={11} /> : <Clock size={11} />} {p.name}{pid === meId ? ' (you)' : ''}</span>
+                    })}
+                  </div>
+                  {isHost && !allLocked && (
+                    <div className="online-wait-row" style={{ marginTop: 12 }}>
+                      <span className="muted" style={{ fontSize: 12 }}>Host: wait for everyone, or reveal the guesses that are in now.</span>
+                      <button className="btn btn-secondary" onClick={onAdvance}>Reveal guesses now <ArrowRight /></button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-          )}
-
-          <div className={`card card-pad wheel-guess-card ${pending ? 'is-pending' : ''}`}>
+          ) : (
+            <div className={`card card-pad wheel-guess-card ${pending ? 'is-pending' : ''}`}>
               <div className="row wrap mb-2" style={{ gap: 8 }}>
-                <span className="pill"><Target size={12} /> Unlimited guesses — nobody sits out</span>
+                <span className="pill"><Target size={12} /> One hidden guess this clue</span>
+                <span className="pill"><EyeOff size={12} /> Hidden until everyone’s in</span>
                 <span className="pill pill-accent"><Trophy size={12} /> {Math.max(0, session.targetPoints - (session.scores[meId] || 0))} to win</span>
-                {pending && <span className="pill pill-warn"><Loader2 size={12} className="spin-icon" /> Sending catch…</span>}
+                {pending && <span className="pill pill-warn"><Loader2 size={12} className="spin-icon" /> Sending guess…</span>}
               </div>
               <div key={shake} className={shake ? 'shake' : ''}>
                 <Typeahead
@@ -564,22 +714,26 @@ function WheelOnline({
                   onSubmit={submit}
                   allowSuggestions={session.allowSuggestions}
                   size="lg"
-                  placeholder="Type the secret Pokémon…"
+                  placeholder="Who is the secret Pokémon?"
                   disabled={pending}
                   inputRef={inputRef}
-                  hintText={session.allowSuggestions ? 'Suggestions only fill the box. Finish the name, then press Enter or click Catch it.' : 'No suggestions in this room. Type the full name, then press Enter or click Catch it.'}
+                  hintText={session.allowSuggestions ? 'Suggestions only fill the box. Press Enter or click Lock in guess — one guess per clue, hidden until everyone has guessed.' : 'No suggestions in this room. Type the name, then press Enter or click Lock in guess — one guess per clue.'}
                 />
               </div>
               {error && <div className="alert alert-bad mt-2"><X size={15} /> {error}</div>}
               <div className="row wrap mt-3" style={{ gap: 10 }}>
                 <button className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 160 }} disabled={pending} onClick={() => submit(findPokemon(pool, input), input)}>
-                  {pending ? <><Loader2 className="spin-icon" /> Catching…</> : <><Target /> Catch it!</>}
-                </button>
-                <button className="btn btn-secondary btn-lg" onClick={() => (isHost ? onSpin() : onSubmit({ kind: 'wheel_spin' }))}>
-                  <Disc3 /> Spin next clue
+                  {pending ? <><Loader2 className="spin-icon" /> Locking in…</> : <><Target /> Lock in guess</>}
                 </button>
               </div>
+              {isHost && (
+                <div className="online-wait-row" style={{ marginTop: 12 }}>
+                  <span className="muted" style={{ fontSize: 12 }}>Host can wait for everyone or reveal the guesses that are in now.</span>
+                  <button className="btn btn-secondary" onClick={onAdvance}>Reveal guesses now <ArrowRight /></button>
+                </div>
+              )}
             </div>
+          )}
         </section>
       </div>
     </div>

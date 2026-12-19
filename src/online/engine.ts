@@ -7,7 +7,7 @@ import { findPokemon, randomOf } from '../lib/pokemon'
 import type {
   ChatMessage, HostRoomState, HostSession, OnlineGameType, OnlineGroup, OnlinePlayer, OnlineSettings, OnlineFormMode,
   PublicSession, RoomPublicState, TriviaHostSession, TriviaPublicQuestion, TriviaPublicReveal, TriviaPublicSession,
-  WheelHostSession, WheelLastEvent, WheelPublicSession, WhosGuessPublic, WhosHostSession, WhosPublicSession, WireMessage,
+  WheelGuessPublic, WheelHostSession, WheelPublicSession, WhosGuessPublic, WhosHostSession, WhosPublicSession, WireMessage,
 } from './types'
 
 export interface EngineData { core: CoreData; details: DetailsData }
@@ -314,7 +314,7 @@ function wheelStartRound(
   const ids = group.playerIds
   const ctx: ClueContext = { core: data.core, details: data.details }
   const secret = pickWheelSecret(pool, cfg.clues, prev?.bannedClues || [], prev?.secretId, ctx)
-  // Online Wheel of Clues is a race with unlimited catches: nobody gets eliminated or sits out.
+  // Online Wheel of Clues has no elimination: every player gets one hidden guess per clue.
   const catchesLeft: Record<string, number> = {}
   for (const id of ids) catchesLeft[id] = 99
   const pub: WheelPublicSession = {
@@ -322,30 +322,31 @@ function wheelStartRound(
     round: prev ? prev.public.round + 1 : 1,
     status: 'active', finished: false, winnerIds: [],
     targetPoints: cfg.targetPoints, catchLimit: cfg.catchLimit, clueTimer: cfg.clueTimer,
-    allowSuggestions: cfg.allowSuggestions, memoryMode: cfg.memoryMode,
+    allowSuggestions: cfg.allowSuggestions, memoryMode: cfg.memoryMode !== false,
     scores: prev ? { ...prev.public.scores } : zeroScores(ids),
     activePlayerIds: [...ids], catchesLeft,
     clues: [], lastClueAt: now,
-    roundWinnerId: null, roundLost: false, revealedPokemonId: null, nextAt: null,
+    roundWinnerIds: [], roundLost: false, revealedPokemonId: null, nextAt: null,
+    lockedIds: [], guesses: undefined, revealReason: undefined,
   }
-  let hs: WheelHostSession = {
+  const hs: WheelHostSession = {
     public: pub, secretId: secret.id, usedClues: [], bannedClues: prev?.bannedClues || [],
-    enabledClues: cfg.clues, pool,
+    enabledClues: cfg.clues, pool, answers: {},
   }
-  hs = spinWheelNext(hs, group, data, now)
-  return hs
+  return wheelAddClue(hs, group, data, now)
 }
 
-function spinWheelNext(hs: WheelHostSession, group: OnlineGroup, data: EngineData, now: number): WheelHostSession {
+/** Add the next clue for the same secret and open a fresh one-guess-per-player phase. */
+function wheelAddClue(hs: WheelHostSession, group: OnlineGroup, data: EngineData, now: number): WheelHostSession {
   const pub = hs.public
-  if (pub.status !== 'active' || pub.finished) return hs
+  if (pub.finished || pub.status === 'roundOver') return hs
   const ctx: ClueContext = { core: data.core, details: data.details }
   const secret = data.core.pokemon.find((p) => p.id === hs.secretId)
   if (!secret) return hs
   let usedClues = hs.usedClues
   let selectable = selectableClueIds(hs.enabledClues, hs.bannedClues, usedClues, secret, ctx)
   if (!selectable.length) {
-    // The wheel never runs out and never gives up the answer: recycle used categories and keep spinning.
+    // The wheel never runs out and never gives up the answer: recycle categories and keep spinning.
     usedClues = []
     selectable = selectableClueIds(hs.enabledClues, hs.bannedClues, usedClues, secret, ctx)
   }
@@ -359,40 +360,76 @@ function spinWheelNext(hs: WheelHostSession, group: OnlineGroup, data: EngineDat
   return {
     ...hs,
     usedClues: [...usedClues, cat],
-    public: { ...pub, clues: [...pub.clues, clue], lastClueAt: now },
+    answers: {},
+    public: {
+      ...pub, status: 'active', clues: [...pub.clues, clue], lastClueAt: now,
+      lockedIds: [], guesses: undefined, revealReason: undefined,
+      revealedPokemonId: null, roundWinnerIds: [], roundLost: false, finished: false, winnerIds: [], nextAt: null,
+    },
+  }
+}
+
+/** Reveal every locked guess for this clue together, then score correct guesses. */
+function wheelRevealGuesses(hs: WheelHostSession, group: OnlineGroup, reason: 'all_guessed' | 'timeout' | 'host', now: number): WheelHostSession {
+  const pub = hs.public
+  if (pub.status !== 'active') return hs
+  const guesses: Record<string, WheelGuessPublic> = {}
+  const roundWinnerIds: string[] = []
+  const scores = { ...pub.scores }
+  for (const pid of group.playerIds) {
+    const answer = hs.answers[pid]
+    if (!answer) continue
+    guesses[pid] = answer
+    if (answer.correct) {
+      roundWinnerIds.push(pid)
+      scores[pid] = (scores[pid] || 0) + 1
+    }
+  }
+  if (roundWinnerIds.length > 0) {
+    const reached = group.playerIds.filter((id) => (scores[id] || 0) >= pub.targetPoints)
+    const finished = reached.length > 0
+    return {
+      ...hs, answers: {},
+      public: {
+        ...pub, scores, status: 'roundOver', roundWinnerIds, guesses, revealedPokemonId: hs.secretId,
+        revealReason: reason, finished, winnerIds: finished ? reached : [], roundLost: false, nextAt: null,
+      },
+    }
+  }
+  // Nobody was right: both guesses become public together, but the secret stays hidden.
+  return {
+    ...hs, answers: {},
+    public: {
+      ...pub, status: 'revealed', roundWinnerIds: [], guesses, revealedPokemonId: null,
+      revealReason: reason, finished: false, winnerIds: [], roundLost: false, nextAt: null,
+    },
   }
 }
 
 function wheelApplyGuess(hs: WheelHostSession, group: OnlineGroup, playerId: string, text: string, now: number): WheelHostSession {
   const pub = hs.public
   if (pub.status !== 'active' || pub.finished) return hs
-  if (!group.playerIds.includes(playerId)) return hs
+  if (!group.playerIds.includes(playerId) || pub.lockedIds.includes(playerId)) return hs
   const match = findPokemon(hs.pool, text)
   if (!match) return hs
-  if (match.id === hs.secretId) {
-    const scores = { ...pub.scores, [playerId]: (pub.scores[playerId] || 0) + 1 }
-    const finished = scores[playerId] >= pub.targetPoints
-    return {
-      ...hs,
-      public: {
-        ...pub, scores, status: 'roundOver', roundWinnerId: playerId,
-        revealedPokemonId: hs.secretId, roundLost: false, finished,
-        winnerIds: finished ? [playerId] : [], nextAt: null,
-        lastEvent: { id: uid('e'), kind: 'correct', playerId, guessId: match.id, guessName: match.display, at: now },
-      },
-    }
+  const answer: WheelGuessPublic = { pokemonId: match.id, name: match.display, correct: match.id === hs.secretId }
+  const answers = { ...hs.answers, [playerId]: answer }
+  const lockedIds = [...pub.lockedIds, playerId]
+  const updated: WheelHostSession = { ...hs, answers, public: { ...pub, lockedIds } }
+  // Guesses stay hidden until every player has locked in — then reveal all together.
+  if (group.playerIds.every((id) => lockedIds.includes(id))) {
+    return wheelRevealGuesses(updated, group, 'all_guessed', now)
   }
-  // Wrong guess: no elimination, no reveal. Both players keep guessing until somebody catches it.
-  const event: WheelLastEvent = { id: uid('e'), kind: 'wrong', playerId, guessId: match.id, guessName: match.display, at: now }
-  return { ...hs, public: { ...pub, lastEvent: event } }
+  return updated
 }
 
 function wheelTick(hs: WheelHostSession, group: OnlineGroup, data: EngineData, now: number, _offline: Set<string>): WheelHostSession {
   const pub = hs.public
-  // Revealed rounds wait for the host to press Next round — they never auto-advance or disappear.
-  if (pub.status === 'roundOver') return hs
+  // Reveals and round results wait for the host's Next clue / Next round button — nothing auto-advances.
+  if (pub.status !== 'active') return hs
   if (pub.clueTimer > 0 && now - pub.lastClueAt >= pub.clueTimer * 1000) {
-    return spinWheelNext(hs, group, data, now)
+    // Per-clue guess timer ran out: reveal whoever locked in; missing players count as no guess.
+    return wheelRevealGuesses(hs, group, 'timeout', now)
   }
   return hs
 }
@@ -641,7 +678,11 @@ function tickSession(s: HostSession, group: OnlineGroup, data: EngineData, now: 
 
 function advanceSession(s: HostSession, group: OnlineGroup, data: EngineData, now: number): HostSession {
   if (isWheelSession(s)) {
-    if (s.public.status === 'roundOver' && !s.public.finished) return wheelNextRound(s, group, data, now)
+    if (s.public.finished) return s
+    // Host button: active → reveal guesses early; revealed (all wrong) → next clue for same secret; roundOver → new secret.
+    if (s.public.status === 'active') return wheelRevealGuesses(s, group, 'host', now)
+    if (s.public.status === 'revealed') return wheelAddClue(s, group, data, now)
+    if (s.public.status === 'roundOver') return wheelNextRound(s, group, data, now)
     return s
   }
   if (isWhosSession(s)) {
@@ -739,9 +780,6 @@ export function hostHandleMessage(room: HostRoomState, msg: WireMessage, data: E
     const kind = String(payload.kind || '')
     if (isWheelSession(session) && kind === 'wheel_guess') {
       updated = wheelApplyGuess(session, group, player.id, String(payload.text || ''), now)
-    } else if (isWheelSession(session) && kind === 'wheel_spin') {
-      // Either player may ask the wheel for another clue so nobody ever has to sit and wait.
-      updated = spinWheelNext(session, group, data, now)
     } else if (isWheelSession(session) && kind === 'wheel_memory') {
       // Host-only live switch between memory mode and full clue history.
       if (player.id === room.hostId) {
@@ -843,13 +881,13 @@ export function hostTick(room: HostRoomState, data: EngineData, now: number): Ho
   return { ...room, sessions, version: room.version + 1, updatedAt: now }
 }
 
+/** Legacy host helper: advances a Wheel group exactly like hostAdvance (reveal → next clue → next round). */
 export function hostSpinClue(room: HostRoomState, groupId: string, data: EngineData, now: number): HostRoomState {
   if (room.phase !== 'playing') return room
   const group = room.groups.find((g) => g.id === groupId)
   const session = room.sessions[groupId]
-  if (!group || !session) return room
-  if (!isWheelSession(session) || session.public.status !== 'active' || session.public.finished) return room
-  const updated = spinWheelNext(session, group, data, now)
+  if (!group || !session || !isWheelSession(session) || session.public.finished) return room
+  const updated = advanceSession(session, group, data, now)
   if (updated === session) return room
   return { ...room, sessions: { ...room.sessions, [groupId]: updated }, version: room.version + 1, updatedAt: now }
 }
